@@ -122,12 +122,21 @@ solve and 4 solves in parallel on the shared server.
    fuel surcharge 0.060 AED/kWh read on the DEWA
    [tariff calculator](https://dewa.gov.ae/en/consumer/billing/tariff-calculator)
    on 2026-12-06; a plant's monthly use is far above the 6,000 kWh top-slab
-   threshold, so 0.38 is effectively its marginal and average rate);
+   threshold, so 0.38 is effectively its marginal and average rate).
+   The Industrial category gives the same result: 0.230 up to 10,000 kWh,
+   0.380 above, same surcharge; at 5,000,000 kWh/month (about one summer
+   month of this plant) the calculator gives 2,198,500 AED before VAT, an
+   average of 0.4397 AED/kWh. So 0.44 AED/kWh holds whichever category a
+   plant is billed under.
    TOU and demand charge are hypothetical variants. Context for plant
    scale: recent Empower plants are 23,400-47,000 RT with TES
    ([Zawya](https://www.zawya.com/en/business/energy/empower-building-new-23400-rt-district-cooling-plant-in-dubai-403895)).
 3. Threshold rule: time + SOC.
 4. Surrogate: in scope from the start.
+5. Water: not modelled. Cooling-tower water scales with cooling produced,
+   which is nearly equal across controllers (they shift it in time), and
+   many Gulf plants use treated sewage effluent rather than mains water.
+   Stated as a limitation in the paper.
 
 Still to verify: chiller design kW/RT (0.90 at Middle East condenser
 conditions, from an industry design deck, not a standard:
