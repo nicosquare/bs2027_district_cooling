@@ -44,12 +44,21 @@ Unmet cooling is allowed in replay and reported, never hidden.
 
 All controllers see the same plant and are replayed by the same simulator.
 
-1. **Threshold** (industrial baseline, time + SOC): charge at night until
-   the tank is full; discharge in the afternoon peak window while SOC is
-   above a floor; chillers cover the rest. Windows and floor fixed from the
-   site-visit description, then a small grid sensitivity.
-2. **Perfect forecast**: one MILP over the whole horizon with true load and
-   prices. Upper reference, not deployable.
+1. **Rule-based family** (review 2). Windows and set points fixed from the
+   site-visit description, then a small grid sensitivity for each:
+   - **RB-TS, time + SOC** (main industrial baseline): charge at night until
+     the tank is full; discharge in the afternoon peak window while SOC is
+     above a floor; chillers cover the rest.
+   - **RB-T, time only**: fixed charge and discharge windows, no SOC logic.
+   - **RB-L, load-limiting**: discharge when load exceeds a chiller set point
+     (peak shaving); charge when load is below it and the tank is not full.
+   - **RB-P, price-threshold**: charge below a price level, discharge above
+     another (only meaningful under TOU).
+2. **Perfect forecast**: the same MILP as MPC, solved once over the whole
+   evaluation period with the true load, weather and prices known in
+   advance. It is the best any controller could do on this plant model:
+   an upper reference, not deployable (review 1 asked for this definition;
+   the paper states it explicitly).
 3. **MPC**: the same MILP on a 24-48 h receding horizon with forecasts,
    re-solved hourly; apply the first hour.
 4. **Surrogate** (in scope): a policy fitted to MPC decisions, mapping hour,
@@ -72,10 +81,24 @@ Seeds and scenario files are written before any policy runs.
 5. Repeated DR events on consecutive days (depletion and rebound).
 6. Forecast error sweep on 2 and 4.
 
-Sensitivity (one factor at a time): initial SOC, tank loss, tank size,
-plant loading, DR timing and duration, rated chiller kW/RT and auxiliary
-kW/RT (each ±15 %). The efficiency runs test whether the controller
-ranking holds when the plant-efficiency assumptions move.
+Sensitivity (one factor at a time): initial SOC, tank size, plant loading,
+DR timing and duration, rated chiller kW/RT and auxiliary kW/RT (each
+±15 %), and price variability (TOU peak/off-peak ratio swept from 1, flat,
+to strong). The efficiency runs test whether the controller ranking holds
+when the plant-efficiency assumptions move.
+
+Storage configurations (review 1): tank effective capacity follows the
+chilled-water ΔT (design 9-10 °C per the Saudi guideline; low-ΔT cases
+reduce usable RT-h) and thermal loss levels (low/design/high, i.e. good
+vs. degraded stratification and insulation). Each configuration changes
+how efficient the storage is, not only how large.
+
+Test-case definition follows BOPTEST's style (review 2; Blum et al. 2021,
+[doi:10.1080/19401493.2021.1986574](https://doi.org/10.1080/19401493.2021.1986574)):
+each case fixes the plant, the evaluation period, the price scenario and
+the forecast-uncertainty level, and every controller is scored by the same
+KPI code. BOPTEST itself is not used (it has building, not district-cooling
+plant, test cases).
 
 ## Metrics
 
@@ -84,13 +107,24 @@ peak kW, energy shifted (vs. no-storage replay), DR reduction and sustained
 duration, rebound kW after the event, unmet RT-h, tank throughput and cycles,
 controller runtime.
 
+Complexity vs. performance (review 2): for each controller also report the
+inputs it needs (clock, SOC, load measurement, forecasts, prices), the
+number of tuned parameters, and runtime, next to its gap to the perfect
+forecast. This answers when a simple rule is near-optimal enough.
+
+Regime map (review 1): from the sensitivity grid, a table or shallow
+decision tree of which controller is preferred (within a set gap to the
+best) as a function of price variability, plant loading, tank size and
+forecast error. Using these labelled cases to train a selector is future
+work. Negative prices do not occur under UAE tariffs and are out of scope.
+
 ## Code split
 
 OEL (`oel/`, branch `feature/district-cooling`, one PR per item, tested):
 
 - `open_energy_lab/district_cooling/plant.py`: chiller group, tank,
   auxiliaries, one-step transition and full replay.
-- `open_energy_lab/district_cooling/controllers.py`: threshold, MILP
+- `open_energy_lab/district_cooling/controllers.py`: rule-based family, MILP
   (perfect forecast and MPC share one Pyomo model), forecast-error model.
 - `open_energy_lab/district_cooling/metrics.py`: the metrics above.
 - A helper to scale a weather-driven RT profile to a design peak.
@@ -106,13 +140,13 @@ This repo:
 | By | Deliverable |
 |---|---|
 | 13 Dec | Plant + tank + replay + metrics in OEL (PR 1); Dubai demand profile |
-| 20 Dec | Threshold and perfect-forecast MILP (PR 2); scenario 1-2 results |
+| 20 Dec | Rule-based family and perfect-forecast MILP (PR 2); scenario 1-2 results |
 | 27 Dec | MPC with forecast error (PR 3); all scenarios |
 | 3 Jan | Surrogate policy (PR 4); evaluated on held-out weeks |
-| 8 Jan | Sensitivity runs; figures frozen |
+| 8 Jan | Sensitivity runs, regime map; figures frozen |
 | 15 Jan | Paper submitted |
 
-Compute: MILPs are small (5 chillers x 48 h); HiGHS, at most 10 threads per
+Compute: MILPs are small (6 chillers x 48 h); HiGHS, at most 10 threads per
 solve and 4 solves in parallel on the shared server.
 
 ## Decisions (2026-12-06)
@@ -133,7 +167,8 @@ solve and 4 solves in parallel on the shared server.
    TOU and demand charge are hypothetical variants. Context for plant
    scale: recent Empower plants are 23,400-47,000 RT with TES
    ([Zawya](https://www.zawya.com/en/business/energy/empower-building-new-23400-rt-district-cooling-plant-in-dubai-403895)).
-3. Threshold rule: time + SOC.
+3. Threshold rule: time + SOC as the main baseline, plus time-only,
+   load-limiting and price-threshold variants (abstract review 2).
 4. Surrogate: in scope from the start.
 5. Water: not modelled. Cooling-tower water scales with cooling produced,
    which is nearly equal across controllers (they shift it in time), and
