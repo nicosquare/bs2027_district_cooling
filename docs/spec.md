@@ -145,9 +145,13 @@ solve and 4 solves in parallel on the shared server.
    for storage
    ([EXPRO District Cooling Design Guideline, EPM-KEM-GL-000003 Rev 002, 2021, §6.6 item 1](https://www.expro.gov.sa/api/uploads/District%20Cooling%20Design%20Guideline.pdf);
    it gives no kW/RT values). Rated 0.56 kW/RT at full load for
-   water-cooled centrifugal chillers of 600 tons or more, the ASHRAE 90.1-2019
-   Table 6.8.1-3 minimum (Path A, IPLV 0.500; read from a reproduction,
-   [LBNL school chiller package](https://buildings.lbl.gov/sites/default/files/2023-03/School%20Chiller%20Replacement%20Package%20v1.2%201-31-23.pdf)).
+   water-cooled centrifugal chillers of 600 tons or more, the ASHRAE 90.1-2025
+   minimum (Table 6.8.1-3, "Liquid-Chilling Packages", size >= 600 tons:
+   Path A <= 0.560 kW/ton full load and <= 0.500 IPLV.IP; Path B <= 0.585 and
+   <= 0.380; read in ASHRAE's read-only viewer, 2026-12-06). Footnote a:
+   centrifugal requirements are adjusted for nonstandard rating conditions
+   (§6.4.1.2.1), which supports the weather-dependent factor. Same values
+   in 90.1-2019 ([LBNL reproduction](https://buildings.lbl.gov/sites/default/files/2023-03/School%20Chiller%20Replacement%20Package%20v1.2%201-31-23.pdf)).
    Annual plant-total target near 0.81 kWh/RTh, computed from Tabreed's
    own reports: 2,151 GWh electricity for 2.66 bn RTh produced in 2024
    ([2024 Integrated Annual Report](https://tabreed-drupal-web.azurewebsites.net/sites/default/files/2025-04/2024_Annual_Integrated_Report_En.pdf),
