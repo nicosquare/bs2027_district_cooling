@@ -1,0 +1,128 @@
+# BS2027 study spec: control of district-cooling thermal storage
+
+Draft 2026-12-06. Full paper due **15 January 2027**. Source plan:
+`oel/papers/oel-bs2027-eenergy2027-publication-strategy.md` (BS2027 section).
+
+## Question
+
+Under which cooling-load, price, forecast and storage conditions do predictive
+policies beat threshold control of a district-cooling plant with chilled-water
+storage? "No material benefit" is a valid result.
+
+## What OEL already has
+
+- Weather: PVGIS TMY fetch with a local cache (`weather.tmy`), seeded weather
+  sampling, cloud-event overlays.
+- Demand: weather-driven cooling demand in RT (`demand`). The built-in
+  synthetic generator is small-commercial scale (tens of kW); district scale
+  needs a scaled demand profile (see Plant).
+- Tariff: `DistrictCoolingTariff` (rate per RT-hour) and the electricity price
+  inputs in `simulator.pricing`.
+- Solvers: Pyomo + HiGHS (required), Gurobi optional.
+
+Missing: the plant, storage, controllers, replay and metrics below.
+
+## Plant (fixed capacities, hourly step)
+
+Representative Gulf plant, not a calibrated twin of the visited facility.
+Sizing follows a published Tabreed Abu Dhabi design (6 x 2,000 RT chillers,
+15,000 RT-h chilled-water storage); location and tariff are Dubai.
+
+| Component | Model | Value |
+|---|---|---|
+| Cooling load | Hourly RT from Dubai TMY dry-bulb and humidity; design peak scaled to the plant | peak ~11,000 RT (plant loading varied in sensitivity) |
+| Chillers | 6 identical water-cooled centrifugal units; electric kW = capacity x kW/RT x f(PLR); EnergyPlus/DOE-2 electric-chiller EIR(PLR) curve, convex piecewise-linear in the MILP; integer staging; min PLR 0.3 | 6 x 2,000 RT, 0.90 kW/RT at Gulf design conditions |
+| Auxiliaries | Chilled-water pumps and cooling towers as kW per RT produced, plus a fixed base | 0.15 kW/RT + base (verify against the Saudi district-cooling design guideline) |
+| Chilled-water tank | Energy state in RT-h; charge/discharge limits; hourly loss fraction; SOC bounds | 15,000 RT-h, 0.5 %/h loss (size and loss varied in sensitivity) |
+| Electricity | DEWA: 38 fils/kWh top slab + ~6 fils fuel surcharge = 0.44 AED/kWh flat (real case). Hypothetical TOU and demand-charge variants built around it, labelled hypothetical (UAE has no commercial TOU) | confirm surcharge on DEWA calculator |
+| DR event | Window with a cap on plant electric kW | 2-4 h, cap at 70 % of baseline |
+
+Balance each hour: `chiller production + tank discharge - tank charge + unmet = load`.
+Unmet cooling is allowed in replay and reported, never hidden.
+
+## Controllers
+
+All controllers see the same plant and are replayed by the same simulator.
+
+1. **Threshold** (industrial baseline, time + SOC): charge at night until
+   the tank is full; discharge in the afternoon peak window while SOC is
+   above a floor; chillers cover the rest. Windows and floor fixed from the
+   site-visit description, then a small grid sensitivity.
+2. **Perfect forecast**: one MILP over the whole horizon with true load and
+   prices. Upper reference, not deployable.
+3. **MPC**: the same MILP on a 24-48 h receding horizon with forecasts,
+   re-solved hourly; apply the first hour.
+4. **Surrogate** (in scope): a policy fitted to MPC decisions, mapping hour,
+   SOC and forecast features to the tank action, with chiller staging
+   following the remaining load. Trained on MPC runs from training weeks,
+   evaluated on separate weeks. Defined as a policy approximation, not a
+   plant surrogate.
+
+Forecasts: perfect, and noisy (multiplicative AR(1) error on load and
+prices, seeded, levels 5/10/20 %).
+
+## Scenarios
+
+Seeds and scenario files are written before any policy runs.
+
+1. Ordinary summer week, flat tariff.
+2. Ordinary summer week, time-of-use tariff (+ demand charge variant).
+3. Extreme-heat week (hottest TMY week + temperature offset).
+4. Single DR event.
+5. Repeated DR events on consecutive days (depletion and rebound).
+6. Forecast error sweep on 2 and 4.
+
+Sensitivity (one factor at a time): initial SOC, tank loss, tank size,
+plant loading, DR timing and duration.
+
+## Metrics
+
+kW/RT (plant and chiller-only), cost per RT-h, total kWh by component,
+peak kW, energy shifted (vs. no-storage replay), DR reduction and sustained
+duration, rebound kW after the event, unmet RT-h, tank throughput and cycles,
+controller runtime.
+
+## Code split
+
+OEL (`oel/`, branch `feature/district-cooling`, one PR per item, tested):
+
+- `open_energy_lab/district_cooling/plant.py`: chiller group, tank,
+  auxiliaries, one-step transition and full replay.
+- `open_energy_lab/district_cooling/controllers.py`: threshold, MILP
+  (perfect forecast and MPC share one Pyomo model), forecast-error model.
+- `open_energy_lab/district_cooling/metrics.py`: the metrics above.
+- A helper to scale a weather-driven RT profile to a design peak.
+
+This repo:
+
+- `configs/`: plant parameters, tariffs, scenarios, seeds.
+- `src/bs2027_district_cooling/`: run scripts and figure code.
+- `results/` (gitignored) and figures for the paper.
+
+## Milestones
+
+| By | Deliverable |
+|---|---|
+| 13 Dec | Plant + tank + replay + metrics in OEL (PR 1); Dubai demand profile |
+| 20 Dec | Threshold and perfect-forecast MILP (PR 2); scenario 1-2 results |
+| 27 Dec | MPC with forecast error (PR 3); all scenarios |
+| 3 Jan | Surrogate policy (PR 4); evaluated on held-out weeks |
+| 8 Jan | Sensitivity runs; figures frozen |
+| 15 Jan | Paper submitted |
+
+Compute: MILPs are small (5 chillers x 48 h); HiGHS, at most 10 threads per
+solve and 4 solves in parallel on the shared server.
+
+## Decisions (2026-12-06)
+
+1. Sizing: Tabreed-like, 6 x 2,000 RT and 15,000 RT-h
+   ([Meinhardt: Tabreed plants 1 & 2](https://meinhardtgroup.com/portfolio-item/tabreed-district-cooling-plant/)).
+2. Location and tariff: Dubai TMY with DEWA flat 0.44 AED/kWh
+   ([DEWA slab tariff](https://dewa.gov.ae/en/consumer/billing/slab-tariff));
+   TOU and demand charge are hypothetical variants.
+3. Threshold rule: time + SOC.
+4. Surrogate: in scope from the start.
+
+Still to verify: chiller design kW/RT (0.90 is from an industry design deck,
+not a standard) and auxiliary kW/RT against the
+[Saudi district-cooling design guideline](https://www.expro.gov.sa/api/uploads/District%20Cooling%20Design%20Guideline.pdf).
