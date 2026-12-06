@@ -148,7 +148,7 @@ solve and 4 solves in parallel on the shared server.
    water-cooled centrifugal chillers of 600 tons or more, the ASHRAE 90.1-2025
    minimum (Table 6.8.1-3, "Liquid-Chilling Packages", size >= 600 tons:
    Path A <= 0.560 kW/ton full load and <= 0.500 IPLV.IP; Path B <= 0.585 and
-   <= 0.380; read in ASHRAE's read-only viewer, 2026-12-06). Footnote a:
+   <= 0.380; read in ASHRAE's read-only viewer, 2026-12-06, row "Liquid-cooled, electrically operated, centrifugal"). Footnote a:
    centrifugal requirements are adjusted for nonstandard rating conditions
    (§6.4.1.2.1), which supports the weather-dependent factor. Same values
    in 90.1-2019 ([LBNL reproduction](https://buildings.lbl.gov/sites/default/files/2023-03/School%20Chiller%20Replacement%20Package%20v1.2%201-31-23.pdf)).
