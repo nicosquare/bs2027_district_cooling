@@ -32,7 +32,7 @@ Sizing follows a published Tabreed Abu Dhabi design (6 x 2,000 RT chillers,
 |---|---|---|
 | Cooling load | Hourly RT from Dubai TMY dry-bulb and humidity; design peak scaled to the plant | peak ~11,000 RT (plant loading varied in sensitivity) |
 | Chillers | 6 identical fixed-speed water-cooled centrifugal units; electric kW = capacity x rated kW/RT x f(T_wb) x f(PLR); EnergyPlus-style curves, temperature factor from hourly outdoor wet-bulb (TMY dry-bulb + humidity, known per hour so the MILP stays linear), part-load curve convex piecewise-linear; integer staging; min PLR 0.3 | 6 x 2,000 RT, rated 0.56 kW/RT at standard conditions (ASHRAE 90.1 minimum) |
-| Auxiliaries | Chilled-water pumps and cooling towers as kW per RT produced, plus a fixed base | 0.15 kW/RT + base; calibration check: annual plant total near Tabreed's reported 0.85 kWh/RTh |
+| Auxiliaries | Chilled-water pumps and cooling towers as kW per RT produced, plus a fixed base | 0.15 kW/RT + base; calibration check: annual plant total near Tabreed's fleet average of ~0.81 kWh/RTh |
 | Chilled-water tank | Energy state in RT-h; charge/discharge limits; hourly loss fraction; SOC bounds | 15,000 RT-h, 0.5 %/h loss (size and loss varied in sensitivity) |
 | Electricity | DEWA: 38 fils/kWh top slab + 6 fils fuel surcharge = 0.44 AED/kWh flat (real case). Hypothetical TOU and demand-charge variants built around it, labelled hypothetical (UAE has no commercial TOU) | confirmed on DEWA's tariff calculator (Commercial, Electricity) 2026-12-06: top slab 0.380 + fuel surcharge 0.060 AED/kWh; 5 % VAT excluded (recoverable for businesses) |
 | DR event | Window with a cap on plant electric kW | 2-4 h, cap at 70 % of baseline |
@@ -73,7 +73,9 @@ Seeds and scenario files are written before any policy runs.
 6. Forecast error sweep on 2 and 4.
 
 Sensitivity (one factor at a time): initial SOC, tank loss, tank size,
-plant loading, DR timing and duration.
+plant loading, DR timing and duration, rated chiller kW/RT and auxiliary
+kW/RT (each ±15 %). The efficiency runs test whether the controller
+ranking holds when the plant-efficiency assumptions move.
 
 ## Metrics
 
@@ -146,12 +148,19 @@ solve and 4 solves in parallel on the shared server.
    water-cooled centrifugal chillers of 600 tons or more, the ASHRAE 90.1-2019
    Table 6.8.1-3 minimum (Path A, IPLV 0.500; read from a reproduction,
    [LBNL school chiller package](https://buildings.lbl.gov/sites/default/files/2023-03/School%20Chiller%20Replacement%20Package%20v1.2%201-31-23.pdf)).
-   Annual plant-total target near 0.85 kWh/RTh, Tabreed's reported figure
-   ([MEED](https://www.meed.com/district-cooling-curbing-emissions);
-   boundary not stated). The guideline also recommends fixed-speed chillers
+   Annual plant-total target near 0.81 kWh/RTh, computed from Tabreed's
+   own reports: 2,151 GWh electricity for 2.66 bn RTh produced in 2024
+   ([2024 Integrated Annual Report](https://tabreed-drupal-web.azurewebsites.net/sites/default/files/2025-04/2024_Annual_Integrated_Report_En.pdf),
+   business model page) and 2,036.6 GWh for 2.52 bn RTh in 2023, total
+   energy intensity 3.02 MJ/RTh (0.84 kWh/RTh) including fuel
+   ([2023 ESG Report](https://tabreed-drupal-web.azurewebsites.net/sites/default/files/2024-07/Tabreed-ESG-Report-2023.pdf),
+   energy table). This is a fleet average over all plants, auxiliaries and
+   operations, so it bounds a single modern plant only loosely. MEED's
+   0.85 kWh/RTh is consistent
+   ([MEED](https://www.meed.com/district-cooling-curbing-emissions)). The guideline also recommends fixed-speed chillers
    at full load with storage absorbing the mismatch, which supports integer
    staging.
 
 Still to fix when coding: the exact temperature and part-load curve
 coefficients (EnergyPlus reference centrifugal chiller), then check the
-annual plant total against 0.85.
+annual plant total against ~0.81.
