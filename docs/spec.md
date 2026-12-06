@@ -31,8 +31,8 @@ Sizing follows a published Tabreed Abu Dhabi design (6 x 2,000 RT chillers,
 | Component | Model | Value |
 |---|---|---|
 | Cooling load | Hourly RT from Dubai TMY dry-bulb and humidity; design peak scaled to the plant | peak ~11,000 RT (plant loading varied in sensitivity) |
-| Chillers | 6 identical water-cooled centrifugal units; electric kW = capacity x kW/RT x f(PLR); EnergyPlus/DOE-2 electric-chiller EIR(PLR) curve, convex piecewise-linear in the MILP; integer staging; min PLR 0.3 | 6 x 2,000 RT, 0.90 kW/RT at Gulf design conditions |
-| Auxiliaries | Chilled-water pumps and cooling towers as kW per RT produced, plus a fixed base | 0.15 kW/RT + base (verify against the Saudi district-cooling design guideline) |
+| Chillers | 6 identical fixed-speed water-cooled centrifugal units; electric kW = capacity x rated kW/RT x f(T_wb) x f(PLR); EnergyPlus-style curves, temperature factor from hourly outdoor wet-bulb (TMY dry-bulb + humidity, known per hour so the MILP stays linear), part-load curve convex piecewise-linear; integer staging; min PLR 0.3 | 6 x 2,000 RT, rated 0.56 kW/RT at standard conditions (ASHRAE 90.1 minimum) |
+| Auxiliaries | Chilled-water pumps and cooling towers as kW per RT produced, plus a fixed base | 0.15 kW/RT + base; calibration check: annual plant total near Tabreed's reported 0.85 kWh/RTh |
 | Chilled-water tank | Energy state in RT-h; charge/discharge limits; hourly loss fraction; SOC bounds | 15,000 RT-h, 0.5 %/h loss (size and loss varied in sensitivity) |
 | Electricity | DEWA: 38 fils/kWh top slab + 6 fils fuel surcharge = 0.44 AED/kWh flat (real case). Hypothetical TOU and demand-charge variants built around it, labelled hypothetical (UAE has no commercial TOU) | confirmed on DEWA's tariff calculator (Commercial, Electricity) 2026-12-06: top slab 0.380 + fuel surcharge 0.060 AED/kWh; 5 % VAT excluded (recoverable for businesses) |
 | DR event | Window with a cap on plant electric kW | 2-4 h, cap at 70 % of baseline |
@@ -138,7 +138,20 @@ solve and 4 solves in parallel on the shared server.
    many Gulf plants use treated sewage effluent rather than mains water.
    Stated as a limitation in the paper.
 
-Still to verify: chiller design kW/RT (0.90 at Middle East condenser
-conditions, from an industry design deck, not a standard:
-[district cooling design slides](https://www.slideshare.net/slideshow/berbarigeorgepdf/258288572)) and auxiliary kW/RT against the
-[Saudi district-cooling design guideline](https://www.expro.gov.sa/api/uploads/District%20Cooling%20Design%20Guideline.pdf).
+6. Chiller efficiency: weather-dependent, so night charging can gain from
+   lower condensing temperatures, the mechanism the Saudi guideline gives
+   for storage
+   ([EXPRO District Cooling Design Guideline, EPM-KEM-GL-000003 Rev 002, 2021, §6.6 item 1](https://www.expro.gov.sa/api/uploads/District%20Cooling%20Design%20Guideline.pdf);
+   it gives no kW/RT values). Rated 0.56 kW/RT at full load for
+   water-cooled centrifugal chillers of 600 tons or more, the ASHRAE 90.1-2019
+   Table 6.8.1-3 minimum (Path A, IPLV 0.500; read from a reproduction,
+   [LBNL school chiller package](https://buildings.lbl.gov/sites/default/files/2023-03/School%20Chiller%20Replacement%20Package%20v1.2%201-31-23.pdf)).
+   Annual plant-total target near 0.85 kWh/RTh, Tabreed's reported figure
+   ([MEED](https://www.meed.com/district-cooling-curbing-emissions);
+   boundary not stated). The guideline also recommends fixed-speed chillers
+   at full load with storage absorbing the mismatch, which supports integer
+   staging.
+
+Still to fix when coding: the exact temperature and part-load curve
+coefficients (EnergyPlus reference centrifugal chiller), then check the
+annual plant total against 0.85.
