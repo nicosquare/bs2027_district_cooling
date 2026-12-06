@@ -118,11 +118,16 @@ solve and 4 solves in parallel on the shared server.
 1. Sizing: Tabreed-like, 6 x 2,000 RT and 15,000 RT-h
    ([Meinhardt: Tabreed plants 1 & 2](https://meinhardtgroup.com/portfolio-item/tabreed-district-cooling-plant/)).
 2. Location and tariff: Dubai TMY with DEWA flat 0.44 AED/kWh
-   ([DEWA slab tariff](https://dewa.gov.ae/en/consumer/billing/slab-tariff));
-   TOU and demand charge are hypothetical variants.
+   ([DEWA slab tariff](https://dewa.gov.ae/en/consumer/billing/slab-tariff);
+   fuel surcharge 6 fils/kWh per a secondary source,
+   [Dubizzle DEWA bill breakdown](https://www.dubizzle.com/blog/property/utility-bill-breakdown-dubai/));
+   TOU and demand charge are hypothetical variants. Context for plant
+   scale: recent Empower plants are 23,400-47,000 RT with TES
+   ([Zawya](https://www.zawya.com/en/business/energy/empower-building-new-23400-rt-district-cooling-plant-in-dubai-403895)).
 3. Threshold rule: time + SOC.
 4. Surrogate: in scope from the start.
 
-Still to verify: chiller design kW/RT (0.90 is from an industry design deck,
-not a standard) and auxiliary kW/RT against the
+Still to verify: chiller design kW/RT (0.90 at Middle East condenser
+conditions, from an industry design deck, not a standard:
+[district cooling design slides](https://www.slideshare.net/slideshow/berbarigeorgepdf/258288572)) and auxiliary kW/RT against the
 [Saudi district-cooling design guideline](https://www.expro.gov.sa/api/uploads/District%20Cooling%20Design%20Guideline.pdf).
