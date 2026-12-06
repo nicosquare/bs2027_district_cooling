@@ -34,7 +34,7 @@ Sizing follows a published Tabreed Abu Dhabi design (6 x 2,000 RT chillers,
 | Chillers | 6 identical water-cooled centrifugal units; electric kW = capacity x kW/RT x f(PLR); EnergyPlus/DOE-2 electric-chiller EIR(PLR) curve, convex piecewise-linear in the MILP; integer staging; min PLR 0.3 | 6 x 2,000 RT, 0.90 kW/RT at Gulf design conditions |
 | Auxiliaries | Chilled-water pumps and cooling towers as kW per RT produced, plus a fixed base | 0.15 kW/RT + base (verify against the Saudi district-cooling design guideline) |
 | Chilled-water tank | Energy state in RT-h; charge/discharge limits; hourly loss fraction; SOC bounds | 15,000 RT-h, 0.5 %/h loss (size and loss varied in sensitivity) |
-| Electricity | DEWA: 38 fils/kWh top slab + ~6 fils fuel surcharge = 0.44 AED/kWh flat (real case). Hypothetical TOU and demand-charge variants built around it, labelled hypothetical (UAE has no commercial TOU) | surcharge from a secondary source; DEWA's site refuses automated fetches, confirm in a browser |
+| Electricity | DEWA: 38 fils/kWh top slab + ~6 fils fuel surcharge = 0.44 AED/kWh flat (real case). Hypothetical TOU and demand-charge variants built around it, labelled hypothetical (UAE has no commercial TOU) | confirmed on DEWA's tariff calculator 2026-12-06: top slab 0.380 + fuel surcharge 0.060 AED/kWh; 5 % VAT excluded (recoverable for businesses) |
 | DR event | Window with a cap on plant electric kW | 2-4 h, cap at 70 % of baseline |
 
 Balance each hour: `chiller production + tank discharge - tank charge + unmet = load`.
@@ -119,8 +119,10 @@ solve and 4 solves in parallel on the shared server.
    ([Meinhardt: Tabreed plants 1 & 2](https://meinhardtgroup.com/portfolio-item/tabreed-district-cooling-plant/)).
 2. Location and tariff: Dubai TMY with DEWA flat 0.44 AED/kWh
    ([DEWA slab tariff](https://dewa.gov.ae/en/consumer/billing/slab-tariff);
-   fuel surcharge 6 fils/kWh per a secondary source,
-   [Dubizzle DEWA bill breakdown](https://www.dubizzle.com/blog/property/utility-bill-breakdown-dubai/));
+   fuel surcharge 0.060 AED/kWh read on the DEWA
+   [tariff calculator](https://dewa.gov.ae/en/consumer/billing/tariff-calculator)
+   on 2026-12-06; a plant's monthly use is far above the 6,000 kWh top-slab
+   threshold, so 0.38 is effectively its marginal and average rate);
    TOU and demand charge are hypothetical variants. Context for plant
    scale: recent Empower plants are 23,400-47,000 RT with TES
    ([Zawya](https://www.zawya.com/en/business/energy/empower-building-new-23400-rt-district-cooling-plant-in-dubai-403895)).
