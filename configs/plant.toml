@@ -1,0 +1,83 @@
+# Representative Dubai district-cooling plant (docs/spec.md). Every value carries its
+# source; PROVISIONAL marks a value chosen without a source, to be reviewed.
+
+[location]
+# Dubai, PVGIS TMY via Open Energy Lab (cached in data/dubai_tmy.json, not tracked).
+latitude = 25.20
+longitude = 55.27
+timezone = "Asia/Dubai"
+
+[load]
+# Design peak: spec decision 1 (Tabreed-like 6 x 2,000 RT plant, peak ~11,000 RT).
+peak_rt = 11000.0
+# Annual load factor: Qatar "District Cooling Service Provider" rows, 3,690-3,959
+# full-load hours (2020-2022), https://www.data.gov.qa/explore/dataset/district-cooling-plant-characteristics-by-economic-activity/
+annual_load_factor = 0.43
+# Summer (Jun-Sep) daily load factor: central value of the sensitivity range 0.80/0.88/0.95
+# (spec decision 7); Qatar total electricity shows 0.89-0.91, https://doi.org/10.1016/j.jclepro.2018.02.084
+summer_daily_load_factor = 0.88
+# Indoor cooling set point 24 C: PNNL prototype scorecards (OfficeMedium "Cooling Set Point"),
+# https://www.energycodes.gov/sites/default/files/2023-10/PNNL_Prototype_Scorecards.xlsx
+indoor_c = 24.0
+# Indoor relative humidity for the indoor wet-bulb: PROVISIONAL, no source.
+indoor_rh_pct = 50.0
+
+[chillers]
+# Count and size: spec decision 1, https://meinhardtgroup.com/portfolio-item/tabreed-district-cooling-plant/
+units = 6
+unit_capacity_rt = 2000.0
+# ASHRAE 90.1-2025 Table 6.8.1-3, water-cooled centrifugal >= 600 tons, Path A full load
+# 0.560 kW/ton at AHRI rating conditions (6.67 C leaving chilled water, 29.44 C entering
+# condenser water), the reference point of the curves below.
+rated_kw_per_rt = 0.56
+# Curves: EnergyPlus 26.2 dataset datasets/Chillers.idf, Chiller:Electric:EIR
+# "ElectricEIRChiller Carrier 19FA 5651kW/5.50COP/Vanes" (largest fixed-speed, inlet-vane,
+# water-cooled centrifugal in the dataset, 1,607 tons), https://github.com/NREL/EnergyPlus/blob/v26.2.0/datasets/Chillers.idf
+curve_source = "EnergyPlus v26.2.0 datasets/Chillers.idf: ElectricEIRChiller Carrier 19FA 5651kW/5.50COP/Vanes"
+# Minimum part-load ratio of that chiller object.
+min_plr = 0.19
+# Its EIRFPLR quadratic 0.1629327 + 0.5709336 x + 0.2659304 x^2, sampled and divided by its
+# value at x = 1 (0.99980); convex, so the piecewise-linear curve is convex.
+plr_points = [0.19, 0.4, 0.6, 0.8, 1.0]
+power_fraction = [0.2811, 0.4339, 0.6014, 0.7900, 1.0]
+# Its EIRFT biquadratic in leaving chilled-water (x) and entering condenser-water (y)
+# temperature, a..f; equals 0.99979 at (6.67, 29.44). Fitted for x 4.44-8.89 C and
+# y 15.56-29.44 C; evaluated as a polynomial outside that range (extrapolated, not clamped).
+eir_ft = [0.7853207, -0.01652255, -0.0003294526, 0.004569179, 0.0001964013, 0.0001761497]
+
+[temperatures]
+# Chilled-water supply 3.9 C: EXPRO District Cooling Design Guideline, EPM-KEM-GL-000003
+# Rev 002 (2021), section 6.3, https://www.expro.gov.sa/api/uploads/District%20Cooling%20Design%20Guideline.pdf
+chw_supply_c = 3.9
+# Cooling-tower approach 3.9 K: EnergyPlus 26.2 Input Output Reference, CoolingTower:SingleSpeed
+# "Design Approach Temperature ... when autosized it is set to 3.9 C",
+# https://bigladdersoftware.com/epx/docs/26-2/input-output-reference/group-condenser-equipment.html
+# Held constant at every hour: PROVISIONAL (a real tower's approach varies with load and wet-bulb).
+approach_k = 3.9
+
+[auxiliaries]
+# Pumps and cooling towers per RT produced: spec value, PROVISIONAL (no source yet).
+kw_per_rt = 0.15
+# Fixed base: 0 until the annual check (spec decision 6) is reviewed.
+base_kw = 0.0
+
+[tank]
+# Capacity: spec decision 1 (15,000 RT-h), https://meinhardtgroup.com/portfolio-item/tabreed-district-cooling-plant/
+capacity_rth = 15000.0
+# Charge and discharge limits: PROVISIONAL, no source (5 h to empty at full rate).
+max_charge_rt = 3000.0
+max_discharge_rt = 3000.0
+# Hourly loss: spec value, PROVISIONAL (no source yet); varied in sensitivity.
+loss_per_hour = 0.005
+soc_min = 0.0
+soc_max = 1.0
+
+[tariff]
+# DEWA 0.38 top slab + 0.06 fuel surcharge AED/kWh, spec decision 2,
+# https://dewa.gov.ae/en/consumer/billing/slab-tariff
+flat_aed_per_kwh = 0.44
+
+[calibration]
+# Tabreed 2024: 2,151 GWh for 2.66 bn RT-h billed, spec decision 6,
+# https://tabreed-drupal-web.azurewebsites.net/sites/default/files/2025-04/2024_Annual_Integrated_Report_En.pdf
+target_kwh_per_rth = 0.81
