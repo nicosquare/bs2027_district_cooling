@@ -14,8 +14,9 @@ storage? "No material benefit" is a valid result.
 - Weather: PVGIS TMY fetch with a local cache (`weather.tmy`), seeded weather
   sampling, cloud-event overlays.
 - Demand: weather-driven cooling demand in RT (`demand`). The built-in
-  synthetic generator is small-commercial scale (tens of kW); district scale
-  needs a scaled demand profile (see Plant).
+  synthetic generator models one small commercial building (cooling capped
+  at 38 kW electric, office occupancy) and is not used; the district load
+  model lives in this repo (decision 7).
 - Tariff: `DistrictCoolingTariff` (rate per RT-hour) and the electricity price
   inputs in `simulator.pricing`.
 - Solvers: Pyomo + HiGHS (required), Gurobi optional.
@@ -30,7 +31,7 @@ Sizing follows a published Tabreed Abu Dhabi design (6 x 2,000 RT chillers,
 
 | Component | Model | Value |
 |---|---|---|
-| Cooling load | Hourly RT from Dubai TMY dry-bulb and humidity; design peak scaled to the plant | peak ~11,000 RT (plant loading varied in sensitivity) |
+| Cooling load | Hourly RT from Dubai TMY: base + temperature and humidity terms above a balance point, times a daily shape mixing an office and a residential schedule; scaled to the design peak (decision 7) | peak ~11,000 RT (plant loading varied in sensitivity); annual load factor ~0.43; daily swing varied in sensitivity |
 | Chillers | 6 identical fixed-speed water-cooled centrifugal units; electric kW = capacity x rated kW/RT x f(T_wb) x f(PLR); EnergyPlus-style curves, temperature factor from hourly outdoor wet-bulb (TMY dry-bulb + humidity, known per hour so the MILP stays linear), part-load curve convex piecewise-linear; integer staging; min PLR 0.3 | 6 x 2,000 RT, rated 0.56 kW/RT at standard conditions (ASHRAE 90.1 minimum) |
 | Auxiliaries | Chilled-water pumps and cooling towers as kW per RT produced, plus a fixed base | 0.15 kW/RT + base; calibration check: annual plant total near Tabreed's fleet average of ~0.81 kWh/RTh |
 | Chilled-water tank | Energy state in RT-h; charge/discharge limits; hourly loss fraction; SOC bounds | 15,000 RT-h, 0.5 %/h loss (size and loss varied in sensitivity) |
@@ -188,10 +189,13 @@ solve and 4 solves in parallel on the shared server.
    (§6.4.1.2.1), which supports the weather-dependent factor. Same values
    in 90.1-2019 ([LBNL reproduction](https://buildings.lbl.gov/sites/default/files/2023-03/School%20Chiller%20Replacement%20Package%20v1.2%201-31-23.pdf)).
    Annual plant-total target near 0.81 kWh/RTh, computed from Tabreed's
-   own reports: 2,151 GWh electricity for 2.66 bn RTh produced in 2024
+   own reports: 2,151 GWh electricity for 2.66 bn RTh in 2024
    ([2024 Integrated Annual Report](https://tabreed-drupal-web.azurewebsites.net/sites/default/files/2025-04/2024_Annual_Integrated_Report_En.pdf),
-   business model page) and 2,036.6 GWh for 2.52 bn RTh in 2023, total
-   energy intensity 3.02 MJ/RTh (0.84 kWh/RTh) including fuel
+   business model page). The 2.66 bn RTh is consumption billed at customer
+   meters (the report's volume table), although the business model page
+   labels it "Cooling Produced"; production is higher by network losses, so
+   0.81 per RTh billed is slightly pessimistic per RTh produced. For 2023:
+   2,036.6 GWh for 2.52 bn RTh, total energy intensity 3.02 MJ/RTh (0.84 kWh/RTh) including fuel
    ([2023 ESG Report](https://tabreed-drupal-web.azurewebsites.net/sites/default/files/2024-07/Tabreed-ESG-Report-2023.pdf),
    energy table). This is a fleet average over all plants, auxiliaries and
    operations, so it bounds a single modern plant only loosely. MEED's
@@ -200,6 +204,50 @@ solve and 4 solves in parallel on the shared server.
    at full load with storage absorbing the mismatch, which supports integer
    staging.
 
+## Decisions (2026-12-07)
+
+7. Cooling load: no published hourly load profile of a Gulf district-cooling
+   plant was found, so the shape is modelled and calibrated to published
+   annual and daily statistics.
+   - Model: constant base + temperature and humidity terms above a balance
+     point, times a daily shape that is a weighted sum of an office and a
+     residential schedule (office share is a sweep knob); scaled to the
+     design peak. Scaling multiplies every hour by one constant: it fixes
+     the size only, and the hottest TMY hour sets it.
+   - Annual load factor ~0.43 (full-load hours ~3,700-4,000 relative to
+     the peak): Qatar "District Cooling Service Provider" rows give 3,690 h
+     (2020), 3,959 h (2021) and 3,902 h (2022), peak/connected load
+     0.54-0.55
+     ([Qatar Open Data, district cooling plant characteristics](https://www.data.gov.qa/explore/dataset/district-cooling-plant-characteristics-by-economic-activity/);
+     units are not defined there, 2023 is out of line and only provider
+     rows are used). Cross-check: Tabreed's 2.66 bn RTh over 1.166 M RT
+     connected is 2,280 h, about 4,150 h relative to a peak of 0.55 x
+     connected ([2024 Integrated Annual Report](https://tabreed-drupal-web.azurewebsites.net/sites/default/files/2025-04/2024_Annual_Integrated_Report_En.pdf)).
+   - Peak timing and season: Qatar electricity load peaks 1-4 pm in
+     summer, summer demand more than 2.5 x winter, cooling about half of
+     summer demand, daily load factor 0.89-0.91 in every month
+     ([Bayram et al. 2018, J. Clean. Prod. 183](https://doi.org/10.1016/j.jclepro.2018.02.084)).
+     This is total electricity, not district cooling.
+   - The daily swing has no source and is a sensitivity dimension (daily
+     load factor e.g. 0.80 / 0.88 / 0.95, or the office share).
+   - Stated assumption: Qatar evidence is taken as representative of
+     Dubai.
+   - Not used: the hourly Qatar cooling series in
+     [Alghool et al. 2020](https://doi.org/10.1016/j.dib.2020.105541) is
+     estimated, not measured. The
+     [Abu Dhabi Cooling Load Manual](https://www.doe.gov.ae/-/media/Project/DOE/Department-Of-Energy/Media-Center-Publications/2026/July/CoolingLoadManual-eng.pdf)
+     gives building design rules only (design wet-bulb 29.4 °C at 0.4 %
+     for Abu Dhabi, used to check the chiller curve).
+   - Still open: whether the PNNL prototype office and apartment schedules
+     are citable as published; otherwise a plain daily-swing parameter
+     replaces the two-schedule mix. A building-mix module in OEL is
+     optional, after PR 3.
+8. Wet-bulb: from TMY dry-bulb and relative humidity with
+   [Stull 2011](https://doi.org/10.1175/JAMC-D-11-0143.1), added to OEL in
+   a small PR. Condenser water = wet-bulb + cooling-tower approach is an
+   assumption that still needs a source for the approach value.
+
 Still to fix when coding: the exact temperature and part-load curve
-coefficients (EnergyPlus reference centrifugal chiller), then check the
+coefficients (EnergyPlus 26.2 chiller dataset, the version of the
+Engineering Reference cited for the curve form), then check the
 annual plant total against ~0.81.
