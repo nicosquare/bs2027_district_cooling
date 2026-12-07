@@ -31,8 +31,8 @@ Sizing follows a published Tabreed Abu Dhabi design (6 x 2,000 RT chillers,
 
 | Component | Model | Value |
 |---|---|---|
-| Cooling load | Hourly RT from Dubai TMY: base + temperature and humidity terms above a balance point, times a daily shape mixing an office and a residential schedule; scaled to the design peak (decision 7) | peak ~11,000 RT (plant loading varied in sensitivity); annual load factor ~0.43; daily swing varied in sensitivity |
-| Chillers | 6 identical fixed-speed water-cooled centrifugal units; electric kW = capacity x rated kW/RT x f(T_wb) x f(PLR); EnergyPlus-style curves, temperature factor from hourly outdoor wet-bulb (TMY dry-bulb + humidity, known per hour so the MILP stays linear), part-load curve convex piecewise-linear; integer staging; min PLR 0.3 | 6 x 2,000 RT, rated 0.56 kW/RT at standard conditions (ASHRAE 90.1 minimum) |
+| Cooling load | Hourly RT from Dubai TMY: base + dry-bulb above 24 C + wet-bulb above the indoor wet-bulb, daily swing scaled around each day's mean; scaled to the design peak (decisions 7, 9) | peak ~11,000 RT (plant loading varied in sensitivity); annual load factor 0.43; summer daily load factor 0.88 (0.80/0.95 in sensitivity) |
+| Chillers | 6 identical fixed-speed water-cooled centrifugal units; electric kW = capacity x rated kW/RT x f(T_wb) x f(PLR); EnergyPlus-style curves, temperature factor from hourly outdoor wet-bulb (TMY dry-bulb + humidity, known per hour so the MILP stays linear), part-load curve convex piecewise-linear; integer staging; min PLR 0.19 (decision 9) | 6 x 2,000 RT, rated 0.56 kW/RT at standard conditions (ASHRAE 90.1 minimum); curves from EnergyPlus 26.2 Carrier 19FA; chilled water 3.9 C; tower approach 3.9 K |
 | Auxiliaries | Chilled-water pumps and cooling towers as kW per RT produced, plus a fixed base | 0.15 kW/RT + base; calibration check: annual plant total near Tabreed's fleet average of ~0.81 kWh/RTh |
 | Chilled-water tank | Energy state in RT-h; charge/discharge limits; hourly loss fraction; SOC bounds | 15,000 RT-h, 0.5 %/h loss (size and loss varied in sensitivity) |
 | Electricity | DEWA: 38 fils/kWh top slab + 6 fils fuel surcharge = 0.44 AED/kWh flat (real case). Hypothetical TOU and demand-charge variants built around it, labelled hypothetical (UAE has no commercial TOU) | confirmed on DEWA's tariff calculator (Commercial, Electricity) 2026-12-06: top slab 0.380 + fuel surcharge 0.060 AED/kWh; 5 % VAT excluded (recoverable for businesses) |
@@ -246,6 +246,46 @@ solve and 4 solves in parallel on the shared server.
    [Stull 2011](https://doi.org/10.1175/JAMC-D-11-0143.1), added to OEL in
    a small PR. Condenser water = wet-bulb + cooling-tower approach is an
    assumption that still needs a source for the approach value.
+
+## Decisions (2026-12-08, PROVISIONAL, for review)
+
+Values and their sources live in `configs/plant.toml`; results in
+`notebooks/dubai_inputs.ipynb`.
+
+9. Inputs as built on `feature/dubai-inputs`:
+   - Weather: PVGIS 5.3 TMY for Dubai (25.20 N, 55.27 E) through OEL,
+     rotated from UTC to local clock hours; humidity 7-100 %, inside Stull's
+     fit range.
+   - Load: the two-schedule mix of decision 7 is replaced by a plain
+     daily-swing parameter. The PNNL prototype schedules are published
+     ([scorecards](https://www.energycodes.gov/sites/default/files/2023-10/PNNL_Prototype_Scorecards.xlsx))
+     but weather alone already puts ~95 % of summer peaks at 13:00-16:00,
+     and an occupancy mix did not flatten the day while its weight would
+     have no source. Driver = dry-bulb above 24 C (PNNL cooling set point)
+     + wet-bulb above the wet-bulb at 24 C / 50 % (50 % has no source).
+     Calibrated base 3.50 K and swing 0.466 give annual load factor 0.43,
+     summer daily load factor 0.88, 3,767 full-load hours, 96 % of summer
+     peaks at 13:00-16:59.
+   - Chiller curves: EnergyPlus 26.2 `datasets/Chillers.idf`,
+     "ElectricEIRChiller Carrier 19FA 5651kW/5.50COP/Vanes", the largest
+     fixed-speed water-cooled centrifugal in the dataset
+     ([file](https://github.com/NREL/EnergyPlus/blob/v26.2.0/datasets/Chillers.idf)).
+     Its EIR(T) equals 1.000 at the AHRI point where the rated 0.56 kW/RT
+     applies; its EIR(PLR) quadratic, normalised, gives the part-load curve;
+     min PLR 0.19 from the same object (was 0.3 without a source). Dubai
+     condenser water exceeds the fitted 29.44 C in 23 % of hours, and
+     3.9 C chilled water is below the fitted 4.44 C: the polynomial is
+     extrapolated.
+   - Chilled-water supply 3.9 C
+     ([EXPRO guideline §6.3](https://www.expro.gov.sa/api/uploads/District%20Cooling%20Design%20Guideline.pdf));
+     tower approach 3.9 K, the EnergyPlus autosize default
+     ([Input Output Reference 26.2](https://bigladdersoftware.com/epx/docs/26-2/input-output-reference/group-condenser-equipment.html)),
+     held constant.
+   - No source yet: auxiliaries 0.15 kW/RT, tank loss 0.5 %/h, tank
+     charge/discharge limits 3,000 RT, indoor humidity 50 %.
+   - Annual check without storage: 0.714 kWh/RTh (chillers 0.564,
+     auxiliaries 0.150) vs Tabreed's 0.81, 12 % below; not tuned. A fixed
+     auxiliary base of ~455 kW would close it.
 
 Still to fix when coding: the exact temperature and part-load curve
 coefficients (EnergyPlus 26.2 chiller dataset, the version of the
