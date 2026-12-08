@@ -305,3 +305,30 @@ Still to fix when coding: the exact temperature and part-load curve
 coefficients (EnergyPlus 26.2 chiller dataset, the version of the
 Engineering Reference cited for the curve form), then check the
 annual plant total against ~0.81.
+
+10. Framing and PR 2 scope (2026-12-08):
+    - Flat-tariff result: with Dubai's nearly flat summer wet-bulb, night
+      charging gains no chiller efficiency, so storage loses 1.4 % energy
+      at round-trip efficiency 0.9; a perfect-forecast MILP on a July week
+      gives a tank value of ~0 at a flat price, 0.11 % at a 1.1 peak/night
+      ratio, 0.65 % at 1.2 and 2.5 % at 1.5 (break-even ~1/eta). Station
+      check: Dubai International July-August 2021-2025 wet-bulb 26.5-28.5 C
+      over the day, about 1 K higher in the afternoon
+      ([NOAA ISD](https://doi.org/10.1175/2011BAMS3015.1), station
+      41194099999, Stull's formula).
+    - Paper argument (incentive gap): operator loss under the flat tariff
+      against the grid's capacity value of MW moved out of DEWA's peak.
+      DEWA peak 10.76 GW in 2024
+      ([Dubai Media Office](https://mediaoffice.ae/en/news/2025/march/02-03/dubai-energy-demand-increased-in-2024-in-line-with-population-growth));
+      peak window 12:00-17:00 per DEWA via
+      [Gulf News](https://gulfnews.com/uae/dubai-turns-on-new-power-saving-summer-drive-1.1211951)
+      (PROVISIONAL until a DEWA document is opened). Capacity value: gas
+      peaker, about USD 110-210/kW-yr from
+      [EIA AEO2026](https://www.eia.gov/outlooks/aeo/assumptions/pdf/EMM_Assumptions.pdf)
+      and [Lazard 2026](https://www.lazard.com/media/kcfconhf/lazards-lcoeplus_vf.pdf)
+      at 8 % over 30 years, down to ~60 in sensitivity. Precedents:
+      [Saudi ToU 2006](https://direct.ksu.edu.sa/bitstreams/70def61e-85d1-437f-89fa-68c5e4f6b018/download),
+      [ADDC peak tariff](https://www.addc.ae/en-US/business/Pages/RatesAndTariffs2023.aspx).
+    - Storage value is always measured against the same MILP without a
+      tank, so optimal staging (~0.4 % on the July week) is not credited
+      to storage.
