@@ -315,7 +315,10 @@ annual plant total against ~0.81.
       41194099999, Stull's formula). The TMY is ~2 K too low in the
       afternoon. Station shape: night chiller factor 1.5 % below the
       afternoon, break-even 0.985/eta = 1.09 (TMY: 1.12); the flat-tariff
-      result holds.
+      result holds. Main runs stay on the TMY; a station-shaped
+      sensitivity adds the station-minus-TMY mean offset per local hour to
+      the July-August wet-bulb in the chiller factor only (load stays on
+      the TMY calibration), `station_shaped` in `station.py`.
     - Sources: primary only (official documents, data, peer-reviewed);
       official web pages only when they are the primary publication
       (e.g. tariffs), with access date and saved copy; no press for numbers.
