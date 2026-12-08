@@ -19,7 +19,9 @@ summer_daily_load_factor = 0.88
 # Indoor cooling set point 24 C: PNNL prototype scorecards (OfficeMedium "Cooling Set Point"),
 # https://www.energycodes.gov/sites/default/files/2023-10/PNNL_Prototype_Scorecards.xlsx
 indoor_c = 24.0
-# Indoor relative humidity for the indoor wet-bulb: PROVISIONAL, no source.
+# Indoor 50 % RH: Dubai Municipality Green Building Regulations, Article 501.03 (24 C, 50 % +/- 5 %);
+# read from a secondary copy, https://www.slideshare.net/slideshow/greenbuilding-eng/27892822 ,
+# PROVISIONAL until checked against the official Al Sa'fat document.
 indoor_rh_pct = 50.0
 
 [chillers]
@@ -59,7 +61,9 @@ chw_supply_c = 3.9
 approach_k = 3.9
 
 [auxiliaries]
-# Pumps and cooling towers per RT produced: spec value, PROVISIONAL (no source yet).
+# Pumps and cooling towers per RT produced: engineering estimate. Berbari (2016), DC PRO slide 21:
+# primary + secondary chilled-water pumps, condenser pump and tower fan sum to ~0.13-0.15 kW/ton at
+# design load (rising at part load), https://www.slideshare.net/slideshow/berbarigeorgepdf/258288572 . Weak source (slides): PROVISIONAL.
 kw_per_rt = 0.15
 # Fixed base: 0 until the annual check (spec decision 6) is reviewed.
 base_kw = 0.0
@@ -67,11 +71,15 @@ base_kw = 0.0
 [tank]
 # Capacity: spec decision 1 (15,000 RT-h), https://meinhardtgroup.com/portfolio-item/tabreed-district-cooling-plant/
 capacity_rth = 15000.0
-# Charge and discharge limits: PROVISIONAL, no source (5 h to empty at full rate).
+# Charge and discharge limits 3,000 RT = 25 % of installed 12,000 RT (5 h to empty): Berbari (2016)
+# slide 13, TES adds 3,125 ton to a 12,500-ton plant (25 %), https://www.slideshare.net/slideshow/berbarigeorgepdf/258288572 . Weak source: PROVISIONAL.
 max_charge_rt = 3000.0
 max_discharge_rt = 3000.0
-# Hourly loss: spec value, PROVISIONAL (no source yet); varied in sensitivity.
-loss_per_hour = 0.005
+# Hourly loss 0.08 %/h (~2 %/day): wall heat gain of stratified chilled-water tanks is "less than a
+# couple percent of the tank capacity" (Homan, Sohn & Soo 1996, https://doi.org/10.1080/10789669.1996.10391341 ,
+# abstract); mixing losses (figure of merit >= 90 %, ASHRAE Handbook HVAC Applications, Thermal Storage)
+# are not standing losses. Was 0.5 %/h without a source. Varied in sensitivity.
+loss_per_hour = 0.0008
 soc_min = 0.0
 soc_max = 1.0
 

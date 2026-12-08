@@ -34,7 +34,7 @@ Sizing follows a published Tabreed Abu Dhabi design (6 x 2,000 RT chillers,
 | Cooling load | Hourly RT from Dubai TMY: base + dry-bulb above 24 C + wet-bulb above the indoor wet-bulb, daily swing scaled around each day's mean; scaled to the design peak (decisions 7, 9) | peak ~11,000 RT (plant loading varied in sensitivity); annual load factor 0.43; summer daily load factor 0.88 (0.80/0.95 in sensitivity) |
 | Chillers | 6 identical fixed-speed water-cooled centrifugal units; electric kW = capacity x rated kW/RT x f(T_wb) x f(PLR); EnergyPlus-style curves, temperature factor from hourly outdoor wet-bulb (TMY dry-bulb + humidity, known per hour so the MILP stays linear), part-load curve convex piecewise-linear; integer staging; min PLR 0.19 (decision 9) | 6 x 2,000 RT, rated 0.56 kW/RT at standard conditions (ASHRAE 90.1 minimum); curves from EnergyPlus 26.2 Carrier 19FA; chilled water 3.9 C; tower approach 3.9 K |
 | Auxiliaries | Chilled-water pumps and cooling towers as kW per RT produced, plus a fixed base | 0.15 kW/RT + base; calibration check: annual plant total near Tabreed's fleet average of ~0.81 kWh/RTh |
-| Chilled-water tank | Energy state in RT-h; charge/discharge limits; hourly loss fraction; SOC bounds | 15,000 RT-h, 0.5 %/h loss (size and loss varied in sensitivity) |
+| Chilled-water tank | Energy state in RT-h; charge/discharge limits; hourly loss fraction; SOC bounds | 15,000 RT-h, 0.08 %/h loss (size and loss varied in sensitivity) |
 | Electricity | DEWA: 38 fils/kWh top slab + 6 fils fuel surcharge = 0.44 AED/kWh flat (real case). Hypothetical TOU and demand-charge variants built around it, labelled hypothetical (UAE has no commercial TOU) | confirmed on DEWA's tariff calculator (Commercial, Electricity) 2026-12-06: top slab 0.380 + fuel surcharge 0.060 AED/kWh; 5 % VAT excluded (recoverable for businesses) |
 | DR event | Window with a cap on plant electric kW | 2-4 h, cap at 70 % of baseline |
 
@@ -284,8 +284,16 @@ Values and their sources live in `configs/plant.toml`; results in
      tower approach 3.9 K, the EnergyPlus autosize default
      ([Input Output Reference 26.2](https://bigladdersoftware.com/epx/docs/26-2/input-output-reference/group-condenser-equipment.html)),
      held constant.
-   - No source yet: auxiliaries 0.15 kW/RT, tank loss 0.5 %/h, tank
-     charge/discharge limits 3,000 RT, indoor humidity 50 %.
+   - Sourced 8 Dec (weakly, still PROVISIONAL where marked):
+     auxiliaries 0.15 kW/RT, ~0.13-0.15 at design load in
+     [Berbari 2016, slide 21](https://www.slideshare.net/slideshow/berbarigeorgepdf/258288572) (slides, PROVISIONAL); tank flow limits
+     3,000 RT = 25 % of chiller capacity, as in Berbari slide 13
+     (PROVISIONAL); tank loss lowered from 0.5 %/h to 0.08 %/h (~2 %/day):
+     wall gains are "less than a couple percent of the tank capacity"
+     ([Homan et al. 1996](https://doi.org/10.1080/10789669.1996.10391341));
+     indoor 24 C / 50 % from Dubai Municipality Green Building
+     Regulations Art. 501.03, read from a secondary copy (PROVISIONAL until
+     checked against the official document).
    - Annual check without storage: 0.714 kWh/RTh (chillers 0.564,
      auxiliaries 0.150) vs Tabreed's 0.81, 12 % below; not tuned. Decided
      8 Dec: auxiliary base stays 0. The model is a realistic new plant to
