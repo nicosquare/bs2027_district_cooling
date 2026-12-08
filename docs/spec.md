@@ -165,9 +165,7 @@ solve and 4 solves in parallel on the shared server.
    month of this plant) the calculator gives 2,198,500 AED before VAT, an
    average of 0.4397 AED/kWh. So 0.44 AED/kWh holds whichever category a
    plant is billed under.
-   TOU and demand charge are hypothetical variants. Context for plant
-   scale: recent Empower plants are 23,400-47,000 RT with TES
-   ([Zawya](https://www.zawya.com/en/business/energy/empower-building-new-23400-rt-district-cooling-plant-in-dubai-403895)).
+   TOU and demand charge are hypothetical variants.
 3. Threshold rule: time + SOC as the main baseline, plus time-only,
    load-limiting and price-threshold variants (abstract review 2).
 4. Surrogate: in scope from the start.
@@ -198,9 +196,7 @@ solve and 4 solves in parallel on the shared server.
    2,036.6 GWh for 2.52 bn RTh, total energy intensity 3.02 MJ/RTh (0.84 kWh/RTh) including fuel
    ([2023 ESG Report](https://tabreed-drupal-web.azurewebsites.net/sites/default/files/2024-07/Tabreed-ESG-Report-2023.pdf),
    energy table). This is a fleet average over all plants, auxiliaries and
-   operations, so it bounds a single modern plant only loosely. MEED's
-   0.85 kWh/RTh is consistent
-   ([MEED](https://www.meed.com/district-cooling-curbing-emissions)). The guideline also recommends fixed-speed chillers
+   operations, so it bounds a single modern plant only loosely. The guideline also recommends fixed-speed chillers
    at full load with storage absorbing the mismatch, which supports integer
    staging.
 
@@ -316,15 +312,19 @@ annual plant total against ~0.81.
       over the day, about 1 K higher in the afternoon
       ([NOAA ISD](https://doi.org/10.1175/2011BAMS3015.1), station
       41194099999, Stull's formula).
+    - Sources: primary only (official documents, data, peer-reviewed);
+      official web pages only when they are the primary publication
+      (e.g. tariffs), with access date and saved copy; no press for numbers.
     - Paper argument (incentive gap): operator loss under the flat tariff
       against the grid's capacity value of MW moved out of DEWA's peak.
-      DEWA peak 10.76 GW in 2024
-      ([Dubai Media Office](https://mediaoffice.ae/en/news/2025/march/02-03/dubai-energy-demand-increased-in-2024-in-line-with-population-growth));
-      peak window 12:00-17:00 per DEWA via
-      [Gulf News](https://gulfnews.com/uae/dubai-turns-on-new-power-saving-summer-drive-1.1211951)
-      (PROVISIONAL until a DEWA document is opened; the DEWA Sustainability
-      Report 2025 gives peak 11,391 MW and firm capacity 14,819 MW in 2025,
-      no peak hour; DEWA owns 56 % of Empower). Capacity value: gas
+      DEWA Annual Statistics Booklet 2025 and Sustainability Report 2025
+      (copies in data/): peak 10,763 MW (2024) and 11,391 MW (2025), firm
+      capacity 14,819 MW, 3,860 MW solar; monthly peaks ~5.2 GW (Jan) to
+      ~11.4 GW (Jul-Aug); no peak hour; DEWA owns 56 % of Empower. Peak
+      window 12:00-17:00 is our PROVISIONAL assumption (Saudi system peak
+      13:00-17:00 in the paper below), with a net-load window (demand
+      minus solar) as sensitivity. Capacity value framed as avoided future
+      capacity (DEWA plan: 20 GW firm by 2030). Capacity value: gas
       peaker, about USD 110-210/kW-yr from
       [EIA AEO2026](https://www.eia.gov/outlooks/aeo/assumptions/pdf/EMM_Assumptions.pdf)
       and [Lazard 2026](https://www.lazard.com/media/kcfconhf/lazards-lcoeplus_vf.pdf)
