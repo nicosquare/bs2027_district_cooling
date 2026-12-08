@@ -44,6 +44,9 @@ power_fraction = [0.2811, 0.4339, 0.6014, 0.7900, 1.0]
 # temperature, a..f; equals 0.99979 at (6.67, 29.44). Fitted for x 4.44-8.89 C and
 # y 15.56-29.44 C; evaluated as a polynomial outside that range (extrapolated, not clamped).
 eir_ft = [0.7853207, -0.01652255, -0.0003294526, 0.004569179, 0.0001964013, 0.0001761497]
+# The fitted range (same object); used only by the clamped bound in the extrapolation check.
+eir_ft_chw_range_c = [4.44, 8.89]
+eir_ft_condenser_range_c = [15.56, 29.44]
 
 [temperatures]
 # Chilled-water supply 3.9 C: EXPRO District Cooling Design Guideline, EPM-KEM-GL-000003

@@ -10,7 +10,7 @@ from bs2027_district_cooling.inputs import (
     load_factor,
     shape_load,
 )
-from bs2027_district_cooling.plant import annual_check, build_plant, load_config
+from bs2027_district_cooling.plant import annual_check, build_plant, load_config, temperature_factor
 
 
 def synthetic_weather(days: int = 365) -> Weather:
@@ -66,3 +66,14 @@ def test_annual_check_balances_and_reports_the_gap() -> None:
     assert out["unmet_rth"] == 0.0
     assert out["produced_rth"] == pytest.approx(out["load_rth"] + out["bypass_rth"])
     assert out["gap_kwh_per_rth"] == pytest.approx(out["plant_kw_per_rt"] - 0.81)
+
+
+def test_clamped_factor_matches_inside_the_fitted_range_and_caps_outside() -> None:
+    config = load_config()
+    config["temperatures"] = {**config["temperatures"], "chw_supply_c": 6.67}
+    dry, rh = np.array([25.0, 46.0]), np.array([50.0, 60.0])  # mild hour, then condenser water > 29.44 C
+    w = Weather(dry, rh, wet_bulb_stull(dry, rh), np.ones(2), np.zeros(2))
+    extrapolated, clamped = temperature_factor(w, config), temperature_factor(w, config, clamp=True)
+    assert clamped[0] == pytest.approx(extrapolated[0])
+    assert clamped[1] == pytest.approx(1.0, abs=1e-3)
+    assert clamped[1] < extrapolated[1]

@@ -49,11 +49,16 @@ def build_plant(config: dict, storage: bool = True) -> Plant:
     )
 
 
-def temperature_factor(weather: Weather, config: dict) -> np.ndarray:
-    t = config["temperatures"]
-    return eir_temperature_factor(
-        weather.wet_bulb_c, tuple(config["chillers"]["eir_ft"]), t["chw_supply_c"], t["approach_k"]
-    )
+def temperature_factor(weather: Weather, config: dict, clamp: bool = False) -> np.ndarray:
+    """EIR(T) per hour; ``clamp=True`` holds inputs inside the curve's fitted range, as EnergyPlus does."""
+
+    t, c = config["temperatures"], config["chillers"]
+    chw, wet_bulb = t["chw_supply_c"], weather.wet_bulb_c
+    if clamp:
+        chw = float(np.clip(chw, *c["eir_ft_chw_range_c"]))
+        lo, hi = c["eir_ft_condenser_range_c"]
+        wet_bulb = np.clip(wet_bulb + t["approach_k"], lo, hi) - t["approach_k"]
+    return eir_temperature_factor(wet_bulb, tuple(c["eir_ft"]), chw, t["approach_k"])
 
 
 def annual_check(weather: Weather, config: dict) -> dict:

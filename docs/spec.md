@@ -275,7 +275,10 @@ Values and their sources live in `configs/plant.toml`; results in
      min PLR 0.19 from the same object (was 0.3 without a source). Dubai
      condenser water exceeds the fitted 29.44 C in 23 % of hours, and
      3.9 C chilled water is below the fitted 4.44 C: the polynomial is
-     extrapolated.
+     extrapolated (decided 8 Dec). Bound: clamping to the fitted range, as
+     EnergyPlus does, caps the factor at 1.03 instead of 1.13 and gives
+     0.703 instead of 0.714 kWh/RTh; rerun the storage savings clamped
+     once the controllers exist.
    - Chilled-water supply 3.9 C
      ([EXPRO guideline §6.3](https://www.expro.gov.sa/api/uploads/District%20Cooling%20Design%20Guideline.pdf));
      tower approach 3.9 K, the EnergyPlus autosize default
@@ -284,8 +287,11 @@ Values and their sources live in `configs/plant.toml`; results in
    - No source yet: auxiliaries 0.15 kW/RT, tank loss 0.5 %/h, tank
      charge/discharge limits 3,000 RT, indoor humidity 50 %.
    - Annual check without storage: 0.714 kWh/RTh (chillers 0.564,
-     auxiliaries 0.150) vs Tabreed's 0.81, 12 % below; not tuned. A fixed
-     auxiliary base of ~455 kW would close it.
+     auxiliaries 0.150) vs Tabreed's 0.81, 12 % below; not tuned. Decided
+     8 Dec: auxiliary base stays 0. The model is a realistic new plant to
+     experiment with, not a reproduction of Tabreed's fleet (network
+     losses, older plants); savings reported in AED and %, with the
+     ~455 kW base that would close the gap stated once.
 
 Still to fix when coding: the exact temperature and part-load curve
 coefficients (EnergyPlus 26.2 chiller dataset, the version of the
