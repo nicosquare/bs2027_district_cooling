@@ -54,6 +54,7 @@ def test_config_builds_a_valid_plant_and_curve_is_one_at_rating() -> None:
     assert plant.chillers.units * plant.chillers.unit_capacity_rt >= config["load"]["peak_rt"]
     no_storage = build_plant(config, storage=False)
     assert no_storage.tank.max_charge_rt == 0.0 and no_storage.tank.max_discharge_rt == 0.0
+    assert plant.tank.round_trip_efficiency == config["tank"]["round_trip_efficiency"] < 1.0
     # Reference point of the EnergyPlus curve: 6.67 C chilled water, 29.44 C condenser inlet.
     factor = eir_temperature_factor(29.44, tuple(config["chillers"]["eir_ft"]), 6.67, 0.0)
     assert factor == pytest.approx(1.0, abs=1e-3)

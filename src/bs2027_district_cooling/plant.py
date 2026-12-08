@@ -44,6 +44,7 @@ def build_plant(config: dict, storage: bool = True) -> Plant:
             capacity_rth=tank["capacity_rth"], max_charge_rt=tank["max_charge_rt"],
             max_discharge_rt=tank["max_discharge_rt"], loss_per_hour=tank["loss_per_hour"],
             soc_min=tank["soc_min"], soc_max=tank["soc_max"],
+            round_trip_efficiency=tank["round_trip_efficiency"],
         ),
         auxiliaries=Auxiliaries(kw_per_rt=a["kw_per_rt"], base_kw=a["base_kw"]),
     )

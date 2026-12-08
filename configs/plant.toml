@@ -79,9 +79,11 @@ max_discharge_rt = 3000.0
 # of the tank capacity" per charge at the slowest charging rate, and negligible overall (Homan, Sohn &
 # Soo 1996, https://doi.org/10.1080/10789669.1996.10391341 , abstract and p. 163). Mixing is the main
 # loss: round-trip efficiency 0.90 (ASHRAE Handbook HVAC Systems and Equipment, Thermal Storage, figure
-# of merit, https://handbook.ashrae.org/Handbooks/S16/IP/S16_Ch51/s16_ch51_ip.aspx), added here once the
-# OEL Tank.round_trip_efficiency PR is merged. Was 0.5 %/h without a source.
+# of merit, https://handbook.ashrae.org/Handbooks/S16/IP/S16_Ch51/s16_ch51_ip.aspx). Was 0.5 %/h without a source.
 loss_per_hour = 0.0008
+# Applied on charge; 0.80 and 0.70 in sensitivity (Homan et al. 1996: figure of merit 80-90 % in the ASHRAE
+# design guide corresponds to true efficiencies of 50-80 % in 1990s tanks).
+round_trip_efficiency = 0.90
 soc_min = 0.0
 soc_max = 1.0
 
