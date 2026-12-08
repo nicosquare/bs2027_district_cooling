@@ -6,7 +6,9 @@ from bs2027_district_cooling.station import (
     isd_temperature_c,
     profile_by_hour,
     relative_humidity_pct,
+    station_shaped,
 )
+from bs2027_district_cooling.inputs import Weather
 
 
 def test_isd_field_parsing_and_quality() -> None:
@@ -39,3 +41,13 @@ def test_profile_by_hour() -> None:
     profile = profile_by_hour(hour, hour.astype(float))
     np.testing.assert_allclose(profile["mean"], np.arange(24))
     assert (profile["count"] == 2).all()
+
+
+def test_station_shaped_offsets_wet_bulb_by_hour_in_chosen_months_only() -> None:
+    hour, month = np.tile(np.arange(24), 2), np.repeat([6, 7], 24)
+    zeros = np.zeros(48)
+    weather = Weather(zeros, zeros, np.full(48, 25.0), month, hour)
+    shaped = station_shaped(weather, np.arange(24) / 10.0, months=(7,))
+    np.testing.assert_allclose(shaped.wet_bulb_c[:24], 25.0)
+    np.testing.assert_allclose(shaped.wet_bulb_c[24:], 25.0 + np.arange(24) / 10.0)
+    np.testing.assert_allclose(weather.wet_bulb_c, 25.0)

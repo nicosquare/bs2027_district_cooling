@@ -8,6 +8,7 @@ from Stull's fit, hours shifted from UTC to local time (UTC+4, no daylight savin
 
 from __future__ import annotations
 
+import dataclasses
 import json
 from pathlib import Path
 import urllib.parse
@@ -94,3 +95,15 @@ def profile_by_hour(hour, values) -> dict[str, np.ndarray]:
         "p90": np.array([np.percentile(g, 90) for g in groups]),
         "count": np.array([g.size for g in groups]),
     }
+
+
+def station_shaped(weather, offset_by_hour, months):
+    """Sensitivity case (spec decision 10): TMY wet-bulb plus the station-minus-TMY mean
+    offset for each local hour, in ``months`` only.
+
+    Pass the result to ``temperature_factor`` only; the load model stays on the TMY it was
+    calibrated to.
+    """
+
+    shift = np.where(np.isin(weather.month, months), np.asarray(offset_by_hour, float)[weather.hour], 0.0)
+    return dataclasses.replace(weather, wet_bulb_c=weather.wet_bulb_c + shift)
