@@ -75,10 +75,12 @@ capacity_rth = 15000.0
 # slide 13, TES adds 3,125 ton to a 12,500-ton plant (25 %), https://www.slideshare.net/slideshow/berbarigeorgepdf/258288572 . Weak source: PROVISIONAL.
 max_charge_rt = 3000.0
 max_discharge_rt = 3000.0
-# Hourly loss 0.08 %/h (~2 %/day): wall heat gain of stratified chilled-water tanks is "less than a
-# couple percent of the tank capacity" (Homan, Sohn & Soo 1996, https://doi.org/10.1080/10789669.1996.10391341 ,
-# abstract); mixing losses (figure of merit >= 90 %, ASHRAE Handbook HVAC Applications, Thermal Storage)
-# are not standing losses. Was 0.5 %/h without a source. Varied in sensitivity.
+# Standing loss 0.08 %/h (~2 %/day), an upper bound: wall heat gain is "less than a couple percent
+# of the tank capacity" per charge at the slowest charging rate, and negligible overall (Homan, Sohn &
+# Soo 1996, https://doi.org/10.1080/10789669.1996.10391341 , abstract and p. 163). Mixing is the main
+# loss: round-trip efficiency 0.90 (ASHRAE Handbook HVAC Systems and Equipment, Thermal Storage, figure
+# of merit, https://handbook.ashrae.org/Handbooks/S16/IP/S16_Ch51/s16_ch51_ip.aspx), added here once the
+# OEL Tank.round_trip_efficiency PR is merged. Was 0.5 %/h without a source.
 loss_per_hour = 0.0008
 soc_min = 0.0
 soc_max = 1.0
