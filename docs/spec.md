@@ -322,7 +322,9 @@ annual plant total against ~0.81.
       ([Dubai Media Office](https://mediaoffice.ae/en/news/2025/march/02-03/dubai-energy-demand-increased-in-2024-in-line-with-population-growth));
       peak window 12:00-17:00 per DEWA via
       [Gulf News](https://gulfnews.com/uae/dubai-turns-on-new-power-saving-summer-drive-1.1211951)
-      (PROVISIONAL until a DEWA document is opened). Capacity value: gas
+      (PROVISIONAL until a DEWA document is opened; the DEWA Sustainability
+      Report 2025 gives peak 11,391 MW and firm capacity 14,819 MW in 2025,
+      no peak hour; DEWA owns 56 % of Empower). Capacity value: gas
       peaker, about USD 110-210/kW-yr from
       [EIA AEO2026](https://www.eia.gov/outlooks/aeo/assumptions/pdf/EMM_Assumptions.pdf)
       and [Lazard 2026](https://www.lazard.com/media/kcfconhf/lazards-lcoeplus_vf.pdf)
