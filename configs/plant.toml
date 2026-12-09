@@ -96,3 +96,35 @@ flat_aed_per_kwh = 0.44
 # Tabreed 2024: 2,151 GWh for 2.66 bn RT-h billed, spec decision 6,
 # https://tabreed-drupal-web.azurewebsites.net/sites/default/files/2025-04/2024_Annual_Integrated_Report_En.pdf
 target_kwh_per_rth = 0.81
+
+[incentive]
+# DEWA peak window 12:00-17:00 local: our assumption, PROVISIONAL (DEWA publishes no peak hour;
+# Saudi system peak 13:00-17:00, Mahmoud et al. 2010,
+# https://direct.ksu.edu.sa/bitstreams/70def61e-85d1-437f-89fa-68c5e4f6b018/download ). Net-load window as sensitivity.
+peak_window_h = [12, 17]
+# Shaving season June-September: DEWA 2025 monthly peaks ~10.6, 11.4, 11.4, 11.2 GW against the
+# annual 11,391 MW (DEWA Annual Statistics Booklet 2025, p. 6 chart, read by eye; copy in data/, no verified URL).
+season_months = [6, 7, 8, 9]
+# Firm cuts in plant kW over every window hour of the season.
+firm_cut_kw = [500.0, 1000.0, 1500.0, 2000.0, 2500.0]
+# Time-of-use: peak-window price / off-peak price, off-peak at the flat tariff.
+tou_ratios = [1.0, 1.05, 1.1, 1.15, 1.2, 1.3, 1.5]
+round_trip_efficiencies = [0.9, 0.8, 0.7]
+
+[capacity]
+# Gas peaker, overnight capex and fixed O&M (USD/kW, USD/kW-yr): EIA AEO2026 Electricity Market Module
+# assumptions, Table 3 (p. 12): CT industrial frame 1,158 and 7.18, aeroderivative 2,275 and 9.99,
+# https://www.eia.gov/outlooks/aeo/assumptions/pdf/EMM_Assumptions.pdf ; Lazard LCOE+ v19 (July 2026), p. 28:
+# gas peaking 1,100-1,650 and 10-17, https://www.lazard.com/media/kcfconhf/lazards-lcoeplus_vf.pdf
+peakers = [
+  {name = "EIA CT industrial frame", capex = 1158.0, fixed_om = 7.18},
+  {name = "Lazard gas peaking low", capex = 1100.0, fixed_om = 10.0},
+  {name = "Lazard gas peaking high", capex = 1650.0, fixed_om = 17.0},
+  {name = "EIA CT aeroderivative", capex = 2275.0, fixed_om = 9.99},
+]
+# Discount rate: Lazard after-tax WACC 7.7 % (p. 8); EIA 7.1 % (p. 15). Life 30 years (Lazard p. 28).
+discount_rate = 0.077
+life_years = 30
+# AED per USD, the dirham's peg. PROVISIONAL: Central Bank of the UAE page not reachable by script
+# (HTTP 403), to be checked by hand, https://www.centralbank.ae/en/our-operations/monetary-policy/
+aed_per_usd = 3.6725
