@@ -98,10 +98,12 @@ flat_aed_per_kwh = 0.44
 target_kwh_per_rth = 0.81
 
 [incentive]
-# DEWA peak window 12:00-17:00 local: our assumption, PROVISIONAL (DEWA publishes no peak hour;
-# Saudi system peak 13:00-17:00, Mahmoud et al. 2010,
-# https://direct.ksu.edu.sa/bitstreams/70def61e-85d1-437f-89fa-68c5e4f6b018/download ). Net-load window as sensitivity.
-peak_window_h = [12, 17]
+# Peak window 18:00-22:00 local, PROVISIONAL: the summer net load (demand minus PV) peaks at 19:00 and stays
+# within ~4 % of the peak from 18:00 to 22:00 (scripts/net_load_window.py, [net_load] below). DEWA publishes no
+# peak hour. The 4-hour length is our choice. Was 12:00-17:00 (gross-demand peak; Saudi system peak 13:00-17:00,
+# Mahmoud et al. 2010, https://direct.ksu.edu.sa/bitstreams/70def61e-85d1-437f-89fa-68c5e4f6b018/download ),
+# kept as a sensitivity with 14-19, 16-21 and 18-23.
+peak_window_h = [18, 22]
 # Shaving season June-September: DEWA 2025 monthly peaks ~10.6, 11.4, 11.4, 11.2 GW against the
 # annual 11,391 MW (DEWA Annual Statistics Booklet 2025, p. 6 chart, read by eye; copy in data/, no verified URL).
 season_months = [6, 7, 8, 9]
@@ -128,3 +130,16 @@ life_years = 30
 # AED per USD, the dirham's peg. PROVISIONAL: Central Bank of the UAE page not reachable by script
 # (HTTP 403), to be checked by hand, https://www.centralbank.ae/en/our-operations/monetary-policy/
 aed_per_usd = 3.6725
+
+[net_load]
+# DEWA annual peak 2025, 11,391 MW (DEWA Annual Statistics Booklet 2025, p. 6; copy in data/).
+system_peak_mw = 11391.0
+# Solar Park PV: 3,860 MW commissioned, of which 700 MW concentrated solar (600 MW trough + 100 MW tower,
+# 5,907 MWh heat storage, treated as dispatchable), so 3,160 MW PV; 800 MW PV under construction;
+# phase 7 adds 2,000 MW PV with a 1,400 MW six-hour battery (DEWA Sustainability Report 2025, p. 46; copy in data/).
+pv_mw = [3160.0, 3960.0, 5960.0]
+# Fixed south-facing panels at 25 deg tilt (about the latitude) and 14 % system losses: PROVISIONAL
+# (DEWA does not publish mounting or losses; single-axis trackers would push output later in the afternoon).
+pv_tilt_deg = 25.0
+pv_loss_fraction = 0.14
+window_length_h = 5

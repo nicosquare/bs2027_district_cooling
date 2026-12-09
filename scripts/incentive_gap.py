@@ -2,6 +2,7 @@
 
     uv run python scripts/incentive_gap.py                    # TMY
     uv run python scripts/incentive_gap.py --station-shaped   # wet-bulb sensitivity
+    uv run python scripts/incentive_gap.py --window 18 23     # other peak window (net-load sensitivity)
 
 1. No-tank MILP per day (flat tariff): the baseline kW.
 2. Firm cuts: tank MILP per day at the flat tariff with the window kW capped at baseline - cut.
@@ -39,6 +40,7 @@ def run(job):
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--station-shaped", action="store_true")
+    parser.add_argument("--window", type=int, nargs=2, metavar=("START", "END"), help="peak window, local hours")
     args = parser.parse_args()
 
     cfg = load_config()
@@ -53,7 +55,7 @@ def main() -> None:
         chiller_weather = station_shaped(weather, offset, (7, 8))
     factor = temperature_factor(chiller_weather, cfg)
 
-    window = tuple(inc["peak_window_h"])
+    window = tuple(args.window or inc["peak_window_h"])
     hours = np.arange(24)
     in_window = window_mask(hours, window)
     days = [d for d in range(365) if weather.month[24 * d] in inc["season_months"]]
@@ -77,7 +79,7 @@ def main() -> None:
     base_cost = sum(energy_cost(base[d], flat_price) for d in days)
     values = {p["name"]: capacity_value_per_kw_year(p["capex"], p["fixed_om"], cap_cfg["discount_rate"], cap_cfg["life_years"]) for p in cap_cfg["peakers"]}
     aed = cap_cfg["aed_per_usd"]
-    tag = "_station_shaped" if args.station_shaped else ""
+    tag = ("_station_shaped" if args.station_shaped else "") + (f"_window_{window[0]}_{window[1]}" if args.window else "")
     (ROOT / "results").mkdir(exist_ok=True)
 
     print(f"{len(days)} days, baseline energy cost {base_cost / 1e6:.2f} M AED at the flat tariff")

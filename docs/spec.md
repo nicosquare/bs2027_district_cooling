@@ -363,6 +363,24 @@ annual plant total against ~0.81.
       ([Integrated Report 2024](https://tabreed-drupal-web.azurewebsites.net/sites/default/files/2025-04/2024_Annual_Integrated_Report_En.pdf),
       p. 47). DEWA's DSM Strategy 2050 targets energy (TWh), with no DR
       programme (Sustainability Report 2025, p. 35).
+    - Net-load window (`scripts/net_load_window.py`, 2026-12-09,
+      PROVISIONAL): Qatar's August 2016 demand shape
+      ([Bayram et al. 2018](https://doi.org/10.1016/j.jclepro.2018.02.084),
+      Fig. 10(b), read by eye) scaled to 11,391 MW, minus 3,160 MW PV
+      (Solar Park 3,860 MW less 700 MW CSP with storage, DEWA
+      Sustainability Report 2025 p. 46), PV from the TMY with pvlib
+      (fixed 25 deg, 14 % losses, PROVISIONAL). Net peak moves from 14:00
+      to 19:00; best 5-h window 18:00-23:00, also with 3,960 and 5,960 MW
+      PV. Incentive gap by window (1.5 MW firm cut, eta 0.9): 37,148 AED
+      (12-17), 32,614 (14-19), 30,458 (16-21), 29,730 (18-23); firm cut
+      from ratio 1.3 in every window. Main runs keep 12-17 and report the
+      others.
+    - Main window 18:00-22:00 (2026-12-09, PROVISIONAL): net load within
+      ~4 % of its 19:00 peak; 4-h length is our choice. Firm cut at the
+      flat tariff, eta 0.9: 11-16 AED/kW-yr (1.5 MW: 22,124 AED/yr);
+      largest firm cut 2.02 MW; grid value 25-70x the operator's cost.
+      Time-of-use: 1.6 MW mean cut at ratio 1.1, full firm cut from 1.3
+      (eta 0.8: 1.5). Station-shaped wet-bulb: operator cost ~7 % higher.
     - Storage value is always measured against the same MILP without a
       tank, so optimal staging (~0.4 % on the July week) is not credited
       to storage.
