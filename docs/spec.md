@@ -338,6 +338,19 @@ annual plant total against ~0.81.
       at 8 % over 30 years, down to ~60 in sensitivity. Precedents:
       [Saudi ToU 2006](https://direct.ksu.edu.sa/bitstreams/70def61e-85d1-437f-89fa-68c5e4f6b018/download),
       [ADDC peak tariff](https://www.addc.ae/en-US/business/Pages/RatesAndTariffs2023.aspx).
+    - Incentive-gap results (`scripts/incentive_gap.py`, 2026-12-09):
+      June-September (all within ~7 % of DEWA's 2025 annual peak), 122
+      one-day MILPs, window 12:00-17:00. Firm cut (every window hour of
+      the season) at the flat tariff, eta 0.9: operator loss Z 19-27
+      AED/kW-yr (1.5 MW: 37,148 AED/yr, 0.49 % of energy cost); largest
+      firm cut ~1.94 MW (discharge limit). Grid value Y: peaker capex x
+      CRF + fixed O&M at Lazard's 7.7 % WACC (p. 8) over 30 years (p. 28):
+      105-206 USD/kW-yr = 385-757 AED/kW-yr at the 3.6725 peg
+      (PROVISIONAL, central bank page not reachable by script). Y/Z ~15-40.
+      Time-of-use sweep: at eta 0.9 the operator cuts 1 MW at ratio 1.1
+      and the full firm 1.94 MW from 1.3; eta 0.8 needs 1.5; eta 0.7 is
+      not firm at 1.5. ADDC's 36.6/27 fils (1.36) is in range. Station-
+      shaped wet-bulb: Z ~10 % lower, same conclusions.
     - Storage value is always measured against the same MILP without a
       tank, so optimal staging (~0.4 % on the July week) is not credited
       to storage.
