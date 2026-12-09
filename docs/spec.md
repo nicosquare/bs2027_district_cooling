@@ -351,6 +351,18 @@ annual plant total against ~0.81.
       and the full firm 1.94 MW from 1.3; eta 0.8 needs 1.5; eta 0.7 is
       not firm at 1.5. ADDC's 36.6/27 fils (1.36) is in range. Station-
       shaped wet-bulb: Z ~10 % lower, same conclusions.
+    - Second instrument, a demand-response contract: minimum payment =
+      the operator's firm-cut cost (~19-27 AED/kW-yr at eta 0.9) plus a
+      forecast margin. Abu Dhabi's DoE targets 200 MW of contracted DR
+      capacity by 2030 (80 MW by 2027), valued against new-entry cost
+      ([DR Policy 2024](https://www.doe.gov.ae/-/media/Project/DOE/Department-Of-Energy/Media-Center-Publications/Demand-Response-Policy---Final.pdf)
+      sections 3.1.1, 1.5.3;
+      [DR Regulations 2024](https://www.doe.gov.ae/-/media/Project/DOE/Department-Of-Energy/Media-Center-Publications/Demand-Response-Regulations.pdf)
+      section 4.1.1(c)); no payment rate published. Tabreed took part in a
+      DoE demand response project with thermal storage
+      ([Integrated Report 2024](https://tabreed-drupal-web.azurewebsites.net/sites/default/files/2025-04/2024_Annual_Integrated_Report_En.pdf),
+      p. 47). DEWA's DSM Strategy 2050 targets energy (TWh), with no DR
+      programme (Sustainability Report 2025, p. 35).
     - Storage value is always measured against the same MILP without a
       tank, so optimal staging (~0.4 % on the July week) is not credited
       to storage.
