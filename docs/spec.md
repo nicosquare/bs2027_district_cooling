@@ -68,8 +68,9 @@ All controllers see the same plant and are replayed by the same simulator.
    evaluated on separate weeks. Defined as a policy approximation, not a
    plant surrogate.
 
-Forecasts: perfect, and noisy (multiplicative AR(1) error on load and
-prices, seeded, levels 5/10/20 %).
+Forecasts: perfect, and noisy (multiplicative AR(1) error on load only,
+seeded, levels 5/10/20 % at 24 h ahead; weather and published prices are
+known; `configs/scenarios.toml`).
 
 ## Scenarios
 
