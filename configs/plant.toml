@@ -128,3 +128,16 @@ life_years = 30
 # AED per USD, the dirham's peg. PROVISIONAL: Central Bank of the UAE page not reachable by script
 # (HTTP 403), to be checked by hand, https://www.centralbank.ae/en/our-operations/monetary-policy/
 aed_per_usd = 3.6725
+
+[net_load]
+# DEWA annual peak 2025, 11,391 MW (DEWA Annual Statistics Booklet 2025, p. 6; copy in data/).
+system_peak_mw = 11391.0
+# Solar Park PV: 3,860 MW commissioned, of which 700 MW concentrated solar (600 MW trough + 100 MW tower,
+# 5,907 MWh heat storage, treated as dispatchable), so 3,160 MW PV; 800 MW PV under construction;
+# phase 7 adds 2,000 MW PV with a 1,400 MW six-hour battery (DEWA Sustainability Report 2025, p. 46; copy in data/).
+pv_mw = [3160.0, 3960.0, 5960.0]
+# Fixed south-facing panels at 25 deg tilt (about the latitude) and 14 % system losses: PROVISIONAL
+# (DEWA does not publish mounting or losses; single-axis trackers would push output later in the afternoon).
+pv_tilt_deg = 25.0
+pv_loss_fraction = 0.14
+window_length_h = 5
