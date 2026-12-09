@@ -308,10 +308,17 @@ annual plant total against ~0.81.
       at round-trip efficiency 0.9; a perfect-forecast MILP on a July week
       gives a tank value of ~0 at a flat price, 0.11 % at a 1.1 peak/night
       ratio, 0.65 % at 1.2 and 2.5 % at 1.5 (break-even ~1/eta). Station
-      check: Dubai International July-August 2021-2025 wet-bulb 26.5-28.5 C
-      over the day, about 1 K higher in the afternoon
+      check (`scripts/station_wet_bulb.py`): Dubai International
+      July-August 2021-2025 wet-bulb 26.5-28.5 C over the day, about 1 K
+      higher in the afternoon than at night
       ([NOAA ISD](https://doi.org/10.1175/2011BAMS3015.1), station
-      41194099999, Stull's formula).
+      41194099999, Stull's formula). The TMY is ~2 K too low in the
+      afternoon. Station shape: night chiller factor 1.5 % below the
+      afternoon, break-even 0.985/eta = 1.09 (TMY: 1.12); the flat-tariff
+      result holds. Main runs stay on the TMY; a station-shaped
+      sensitivity adds the station-minus-TMY mean offset per local hour to
+      the July-August wet-bulb in the chiller factor only (load stays on
+      the TMY calibration), `station_shaped` in `station.py`.
     - Sources: primary only (official documents, data, peer-reviewed);
       official web pages only when they are the primary publication
       (e.g. tariffs), with access date and saved copy; no press for numbers.
