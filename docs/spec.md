@@ -375,6 +375,12 @@ annual plant total against ~0.81.
       (12-17), 32,614 (14-19), 30,458 (16-21), 29,730 (18-23); firm cut
       from ratio 1.3 in every window. Main runs keep 12-17 and report the
       others.
+    - Main window 18:00-22:00 (2026-12-09, PROVISIONAL): net load within
+      ~4 % of its 19:00 peak; 4-h length is our choice. Firm cut at the
+      flat tariff, eta 0.9: 11-16 AED/kW-yr (1.5 MW: 22,124 AED/yr);
+      largest firm cut 2.02 MW; grid value 25-70x the operator's cost.
+      Time-of-use: 1.6 MW mean cut at ratio 1.1, full firm cut from 1.3
+      (eta 0.8: 1.5). Station-shaped wet-bulb: operator cost ~7 % higher.
     - Storage value is always measured against the same MILP without a
       tank, so optimal staging (~0.4 % on the July week) is not credited
       to storage.
