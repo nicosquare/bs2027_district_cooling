@@ -98,10 +98,12 @@ flat_aed_per_kwh = 0.44
 target_kwh_per_rth = 0.81
 
 [incentive]
-# DEWA peak window 12:00-17:00 local: our assumption, PROVISIONAL (DEWA publishes no peak hour;
-# Saudi system peak 13:00-17:00, Mahmoud et al. 2010,
-# https://direct.ksu.edu.sa/bitstreams/70def61e-85d1-437f-89fa-68c5e4f6b018/download ). Net-load window as sensitivity.
-peak_window_h = [12, 17]
+# Peak window 18:00-22:00 local, PROVISIONAL: the summer net load (demand minus PV) peaks at 19:00 and stays
+# within ~4 % of the peak from 18:00 to 22:00 (scripts/net_load_window.py, [net_load] below). DEWA publishes no
+# peak hour. The 4-hour length is our choice. Was 12:00-17:00 (gross-demand peak; Saudi system peak 13:00-17:00,
+# Mahmoud et al. 2010, https://direct.ksu.edu.sa/bitstreams/70def61e-85d1-437f-89fa-68c5e4f6b018/download ),
+# kept as a sensitivity with 14-19, 16-21 and 18-23.
+peak_window_h = [18, 22]
 # Shaving season June-September: DEWA 2025 monthly peaks ~10.6, 11.4, 11.4, 11.2 GW against the
 # annual 11,391 MW (DEWA Annual Statistics Booklet 2025, p. 6 chart, read by eye; copy in data/, no verified URL).
 season_months = [6, 7, 8, 9]
