@@ -8,6 +8,12 @@ sigma_at_24h = [0.0, 0.05, 0.10, 0.20]
 rho = 0.95
 # One seed for every level, so the levels share one error path scaled by sigma (common random numbers).
 seed = 20261209
+# Three seeds for the season study (added 10 Dec before the rerun; the first is the seed above).
+seeds = [20261209, 20261210, 20261211]
+# The controller never forecasts more than the design peak load ([load] peak_rt, 11,000 RT): the operator
+# knows the largest load its network has drawn. PROVISIONAL: without it, 10-20 % errors produced forecasts up
+# to 15,800 RT, above the 12,000 RT plant, and the plan stored cooling for that phantom load inside the window.
+clip_at_design_peak = true
 
 [mpc]
 # 48 h horizon, free end state (spec decision on MPC); first hour applied; 1 solver thread per run.
