@@ -1,17 +1,18 @@
 """Incentive gap under forecast error: MPC over the June-September season (spec decision 10, scenario 6).
 
-    uv run python scripts/mpc_incentive.py
+    uv run python scripts/mpc_incentive.py [--workers N]   # default 4 (shared-server limit)
 
 Every run is scored by the same hour-by-hour replay. The no-tank baseline runs, each hour, the chiller
 count that uses the least power; the firm cap is that baseline minus the cut in the peak-window hours.
 MPC plans to cap - margin on the forecast load and hands the replay its tank flow and chiller count; the
 replay meets the true load (adding chillers if the measured load needs them).
-4 worker processes, 1 solver thread each (shared-server limit).
+4 worker processes by default, 1 solver thread each; more only on a dedicated allocation.
 Writes results/mpc_incentive_{cuts,tou}.csv (one row per run) and results/mpc_incentive_kw.npz (hourly kW).
 """
 
 from __future__ import annotations
 
+import argparse
 from multiprocessing import Pool
 from pathlib import Path
 import time
@@ -89,6 +90,9 @@ def run(job):
 
 
 def main() -> None:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--workers", type=int, default=4)
+    workers = parser.parse_args().workers
     cfg, sc, load, factor, hour, in_window, flat, base_kw = setup()
     s, seeds = sc["season"], sc["forecast"]["seeds"]
     noisy = [sg for sg in sc["forecast"]["sigma_at_24h"] if sg > 0]
@@ -96,7 +100,7 @@ def main() -> None:
     jobs += [("cut", sg, mg, sd) for sd in seeds for sg in noisy for mg in s["cap_margin_kw"]]
     jobs += [("tou", sg, r, sd) for sd in seeds for sg in noisy for r in s["tou_ratios"]]
     out = {}
-    with Pool(4) as pool:
+    with Pool(workers) as pool:
         for job, kw, unmet, secs, solve in pool.imap_unordered(run, jobs):
             out[job] = (kw, unmet)
             print(f"{job}: {secs / 60:.1f} min, mean solve {solve:.2f} s, unmet {unmet:.1f} RT-h ({len(out)}/{len(jobs)})", flush=True)
