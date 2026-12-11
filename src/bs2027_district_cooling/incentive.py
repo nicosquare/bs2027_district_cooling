@@ -50,3 +50,22 @@ def solve_day(plant, load_rt, factor, price, power_cap_kw=None, mip_rel_gap: flo
     if s.unmet_rt.max() > 1e-6:
         raise RuntimeError("unmet cooling in a day solve")
     return s.total_kw, s.cap_excess_kw, s.status
+
+
+
+def shortfall_penalty(short_kwh, month, rate_per_kwh: float, payment_per_year: float,
+                      monthly_cap_fraction: float, annual_cap_fraction: float) -> float:
+    """Non-delivery penalty over one season: ``rate_per_kwh`` x kWh short, capped per month at
+    ``monthly_cap_fraction`` x that month's payment and per year at ``annual_cap_fraction`` x the
+    year's payment (GB Capacity Market structure). A cap fraction of 0 switches that cap off.
+    """
+
+    short_kwh, month = np.asarray(short_kwh, dtype=float), np.asarray(month)
+    months = np.unique(month)
+    # shortcut: the payment is spread evenly over the season's months (GB weights months by demand); upgrade if a weighting is sourced.
+    monthly_cap = monthly_cap_fraction * payment_per_year / months.size
+    total = 0.0
+    for m in months:
+        p = rate_per_kwh * short_kwh[month == m].sum()
+        total += min(p, monthly_cap) if monthly_cap_fraction > 0 else p
+    return min(total, annual_cap_fraction * payment_per_year) if annual_cap_fraction > 0 else total

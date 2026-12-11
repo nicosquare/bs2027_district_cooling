@@ -31,3 +31,14 @@ def test_firm_cut_holds_and_costs_energy_under_flat_tariff() -> None:
     assert excess.sum() < 1e-6
     assert (base - kw)[window].min() >= 1000.0 - 1e-3
     assert (kw * price).sum() > (base * price).sum()
+
+
+def test_shortfall_penalty_rate_and_caps() -> None:
+    from bs2027_district_cooling.incentive import shortfall_penalty
+
+    month = np.array([6, 6, 7, 7])
+    short = np.array([10.0, 0.0, 0.0, 1000.0])
+    assert shortfall_penalty(short, month, 2.0, 1e6, 0.0, 0.0) == 2020.0  # no caps
+    # payment 1200/yr over 2 months: monthly cap 2 x 600 = 1200 binds in July (2000 -> 1200)
+    assert shortfall_penalty(short, month, 2.0, 1200.0, 2.0, 0.0) == 1220.0
+    assert shortfall_penalty(short, month, 2.0, 1200.0, 2.0, 1.0) == 1200.0  # annual cap
