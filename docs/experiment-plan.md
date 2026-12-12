@@ -70,8 +70,10 @@ under which conditions is a simple rule enough?
      contribution over the year, we use the month's highest window kW,
      PROVISIONAL);
   3. both together.
-  Rates: to be taken from the SCE tariff sheet and Oman's regulator table
-  once verified; not yet set.
+  Rates (decided 12 December): both charges at the capacity value / 12 per
+  kW-month, low and high (32.1 and 63.2 AED/kW-month), so the variants
+  compare structures, not actual bills. The CPUC decision on SCE's rates
+  (D.22-08-001) and Oman's tariff are cited for the structures only.
 - MPC handles demand charges from the peak metered so far in each billing
   period (OEL branch `feature/district-cooling-mpc-demand-charge`).
 - Controllers: RB-TS, RB-T, RB-L, RB-P (time-of-use only), perfect forecast,

@@ -75,3 +75,16 @@ heat_days = 14
 # Forecasts in the heat case are capped at the plant capacity (6 x 2,000 RT) instead of the 11,000 RT design peak,
 # which the true load exceeds there. PROVISIONAL.
 heat_forecast_cap_rt = 12000.0
+
+[demand_charge]
+# Experiment C demand-charge variants on the flat energy price (decided 12 Dec). Same rate for both structures,
+# so the variants differ only in what is billed: rate per kW-month = capacity value of a [capacity] peaker
+# (plant.toml) / 12, i.e. each kW pays what the grid's peaking capacity costs (cost-reflective).
+# Structures: own peak = the month's highest kW at any hour (non-coincident facilities-related demand charge of
+# SCE TOU-8, CPUC Decision 22-08-001, pp. 29-31, https://docs.cpuc.ca.gov/PublishedDocs/Published/G000/M496/K425/496425527.PDF);
+# grid peak = the month's highest kW in the [incentive] peak window (Oman's cost-reflective tariff bills large
+# customers on their contribution to the system peak, averaged over the year; the month's highest window kW is
+# our simplification, PROVISIONAL; Oman document not yet read).
+# Low and high capacity values: 385.5 and 757.9 AED/kW-yr, i.e. 32.1 and 63.2 AED/kW-month.
+peakers = ["Lazard gas peaking low", "EIA CT aeroderivative"]
+variants = ["own_peak", "grid_peak", "both"]
