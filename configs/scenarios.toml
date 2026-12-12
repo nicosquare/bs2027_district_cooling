@@ -54,13 +54,24 @@ heat_offset_c = 1.8
 warmup_days = 2
 
 [events]
-# Demand-response events on the ordinary week (scenarios 4 and 5), cut over the whole peak window.
-# Scenario 4: the evening with the highest window load (19 Aug). Scenario 5: the 3 consecutive evenings with the
-# highest window load (19-21 Aug; "ending on the hottest day" is impossible inside the week, the hottest is the first).
+# Experiment B (docs/experiment-plan.md, approved 12 Dec): a demand-response event on every day of the season.
+# The pilot (one week, 19-25 Aug, 8 margins) is in git history; its results are not reported.
+# Each event cuts cut_kw below the no-tank baseline over the whole peak window. Cases: a single event on every
+# season day, and repeated events on every run of repeated_days consecutive season days.
 cut_kw = 1500.0
 single_days = 1
 repeated_days = 3
 # Hours of notice before the window opens (18:00): 24 = day-ahead (main), 6 = noon the same day (sensitivity).
 # Abu Dhabi's DR Policy gives no notice time.
 notice_h = [24, 6]
-cap_margin_kw = [0.0, 250.0, 500.0, 750.0, 1000.0, 1250.0, 1500.0, 2000.0]
+cap_margin_kw = [0.0, 500.0, 1000.0, 1500.0, 2000.0]
+# Each case runs from warmup_days ([weeks]) before its first event, from an empty tank, to after_days after its
+# last event; the event days and the days after are scored (the day after shows the rebound).
+after_days = 1
+# Heat sensitivity: the same cases on the two hottest weeks, dry-bulb + [weeks] heat_offset_c at constant dew point,
+# load calibrated on the TMY (so the extra heat is not normalised away; peak 11,807 RT).
+heat_start = "08-08"
+heat_days = 14
+# Forecasts in the heat case are capped at the plant capacity (6 x 2,000 RT) instead of the 11,000 RT design peak,
+# which the true load exceeds there. PROVISIONAL.
+heat_forecast_cap_rt = 12000.0

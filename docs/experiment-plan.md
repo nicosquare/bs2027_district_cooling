@@ -45,7 +45,10 @@ warning time matter?
 - Reported per margin: share of event days with no missed hour, mean and
   95th percentile of the shortfall (kWh), extra electricity bill per event.
 - Heat sensitivity: the same on the 2 hottest weeks (from 8 August) with
-  +1.8 °C on dry-bulb (`[weeks] heat_offset_c`).
+  +1.8 °C on dry-bulb (`[weeks] heat_offset_c`) at constant dew point. The
+  load model keeps its TMY calibration, so the heat is not scaled away (peak
+  11,807 RT). Forecasts there are capped at the plant's 12,000 RT instead of
+  the 11,000 RT design peak (PROVISIONAL).
 - Size: 242 cases x 2 warnings x 46 = about 22,000 runs, about 5 h on the
   node with 16 workers.
 

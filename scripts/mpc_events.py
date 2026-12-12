@@ -1,12 +1,12 @@
-"""Demand-response events on the ordinary week (scenarios 4 and 5) under MPC with forecast error.
+"""Experiment B: demand-response events on every day of the season, MPC under forecast error.
 
-    uv run python scripts/mpc_events.py [--workers N]   # default 4 (shared-server limit)
+    uv run python scripts/mpc_events.py [--workers N] [--limit K]   # default 4 workers (shared-server limit)
 
 The grid announces each event ``notice_h`` hours before its window opens. Until then the controller does not
 know about it and plans for the flat tariff alone; from the notice on, it plans to the event cap - margin.
-The cap is the no-tank baseline minus the cut in the event's window hours (as in the season runs).
-The run starts ``warmup_days`` before the week from an empty tank; only the week is scored.
-Writes results/mpc_events.csv (one row per run).
+The cap is the no-tank baseline minus the cut in the event's window hours. Each case starts ``warmup_days``
+before its first event from an empty tank; the event days and ``after_days`` are scored.
+Writes results/mpc_events.csv (one row per run) and results/mpc_events_summary.csv (per setting, over cases).
 """
 
 from __future__ import annotations
@@ -19,23 +19,18 @@ import time
 import tomllib
 
 import numpy as np
+import pandas as pd
 
 from open_energy_lab.district_cooling import replay
 from bs2027_district_cooling.incentive import energy_cost
-from bs2027_district_cooling.plant import build_plant
+from bs2027_district_cooling.inputs import cooling_load_rt, load_weather, warmer
+from bs2027_district_cooling.plant import build_plant, load_config, temperature_factor
 
-from mpc_incentive import make_policy, setup
+from mpc_incentive import best_staging, make_policy
 
 ROOT = Path(__file__).resolve().parents[1]
-WEEK_H = 168
-
-
-def event_days(window_load: np.ndarray, n: int) -> list[int]:
-    """The n consecutive days (rows) with the highest total window load."""
-
-    sums = np.convolve(window_load.sum(axis=1), np.ones(n), "valid")
-    first = int(np.argmax(sums))
-    return list(range(first, first + n))
+YEAR = 2027
+_YEARS: dict = {}
 
 
 def notified(policies, starts, notice_h):
@@ -47,66 +42,126 @@ def notified(policies, starts, notice_h):
     return policy
 
 
-def week_setup():
-    cfg, sc, load, factor, hour, in_window, flat, base_kw = setup()
-    w = sc["weeks"]
-    month, day = map(int, w["ordinary_start"].split("-"))
-    first_month = cfg["incentive"]["season_months"][0]
-    week0 = 24 * (dt.date(2027, month, day) - dt.date(2027, first_month, 1)).days
-    start = week0 - 24 * w["warmup_days"]
-    span = slice(start, week0 + WEEK_H + sc["mpc"]["horizon_h"])
-    return cfg, sc, load[span], factor[span], hour[span], in_window[span], flat, base_kw[span], week0 - start
+def doy(month_day: str) -> int:
+    month, day = map(int, month_day.split("-"))
+    return (dt.date(YEAR, month, day) - dt.date(YEAR, 1, 1)).days
+
+
+def year_arrays(weather_kind: str):
+    """Load, chiller factor, hour and no-tank baseline kW over the whole year (cached per process)."""
+
+    if weather_kind not in _YEARS:
+        cfg = load_config()
+        sc = tomllib.loads((ROOT / "configs" / "scenarios.toml").read_text())
+        tmy = load_weather(ROOT / "data" / "dubai_tmy.json", year=YEAR)
+        weather = tmy if weather_kind == "tmy" else warmer(tmy, sc["weeks"]["heat_offset_c"])
+        load = cooling_load_rt(weather, cfg, calibrated_on=tmy)
+        factor = temperature_factor(weather, cfg)
+        base = replay(build_plant(cfg, storage=False), load, factor, np.zeros_like(load), 0.0,
+                      chillers_on=best_staging(build_plant(cfg, storage=False), load, factor))
+        if base.unmet_rt.max() > 1e-6:
+            raise RuntimeError("unmet cooling without a tank")
+        _YEARS[weather_kind] = (cfg, sc, load, factor, weather.hour, base.total_kw)
+    return _YEARS[weather_kind]
+
+
+def cases(cfg, sc) -> list[tuple[str, tuple[int, ...]]]:
+    """(weather, event days of year) for every single and repeated case, TMY season and heat weeks."""
+
+    months = cfg["incentive"]["season_months"]
+    first, last = doy(f"{months[0]:02d}-01"), doy(f"{months[-1] + 1:02d}-01") - 1
+    e = sc["events"]
+    heat0 = doy(e["heat_start"])
+    out = []
+    for weather, lo, hi in (("tmy", first, last), ("heat", heat0, heat0 + e["heat_days"] - 1)):
+        for n in (e["single_days"], e["repeated_days"]):
+            out += [(weather, tuple(range(d, d + n))) for d in range(lo, hi - n + 2)]
+    return out
 
 
 def run(job):
-    days, notice, sigma, margin, seed = job
-    cfg, sc, load, factor, hour, in_window, flat, base_kw, lead = week_setup()
-    starts = [lead + 24 * d + cfg["incentive"]["peak_window_h"][0] for d in days]
-    window = int(cfg["incentive"]["peak_window_h"][1] - cfg["incentive"]["peak_window_h"][0])
-    cut = sc["events"]["cut_kw"]
-
-    sc_cut = {**sc, "season": {**sc["season"], "firm_cut_kw": cut}}
+    weather, days, notice, sigma, margin, seed = job
+    cfg, sc, load, factor, hour, base_kw = year_arrays(weather)
+    e, H = sc["events"], sc["mpc"]["horizon_h"]
+    start = 24 * (days[0] - sc["weeks"]["warmup_days"])
+    end = 24 * (days[-1] + 1 + e["after_days"])
+    span = slice(start, end + H)
+    load, factor, hour, base_kw = load[span], factor[span], hour[span], base_kw[span]
+    lo, hi = cfg["incentive"]["peak_window_h"]
+    starts = [24 * d - start + lo for d in days]
+    if weather == "heat":
+        cfg = {**cfg, "load": {**cfg["load"], "peak_rt": e["heat_forecast_cap_rt"]}}
+    sc_cut = {**sc, "season": {**sc["season"], "firm_cut_kw": e["cut_kw"]}}
 
     def policy_for(k):  # MPC that knows the first k events: cap = baseline - cut in their window hours
         known = np.zeros(load.size, bool)
         for s in starts[:k]:
-            known[s:s + window] = True
-        return make_policy(cfg, sc_cut, load, factor, hour, known, flat, base_kw, "cut", sigma, margin, seed)
+            known[s:s + hi - lo] = True
+        # seed per case, so cases do not share one error path
+        return make_policy(cfg, sc_cut, load, factor, hour, known, cfg["tariff"]["flat_aed_per_kwh"], base_kw,
+                           "cut", sigma, margin, seed * 1000 + days[0] if sigma else 0)
 
     policy = notified([policy_for(k) for k in range(len(starts) + 1)], starts, notice)
-    n = lead + WEEK_H
+    n = end - start
     t0 = time.perf_counter()
-    trace = replay(build_plant(cfg), load[:n], factor[:n], policy, 0.0)
+    kw = replay(build_plant(cfg), load[:n], factor[:n], policy, 0.0)
     event = np.zeros(n, bool)
     for s in starts:
-        event[s:s + window] = True
-    scored = slice(lead, n)
-    short = np.maximum(cut - (base_kw[:n] - trace.total_kw)[event], 0.0)
-    extra = energy_cost((trace.total_kw - base_kw[:n])[scored], np.full(WEEK_H, flat))
-    return job, int(event.sum()), int((short > 1.0).sum()), float(short.sum()), float(short.max()), extra, float(trace.unmet_rt[scored].sum()), time.perf_counter() - t0
+        event[s:s + hi - lo] = True
+    scored = np.arange(n) >= starts[0] - lo
+    after = scored & (np.arange(n) >= starts[-1] + hi - lo)
+    extra = kw.total_kw - base_kw[:n]
+    short = np.maximum(e["cut_kw"] + extra[event], 0.0)
+    return {
+        "weather": weather, "first_day": (dt.date(YEAR, 1, 1) + dt.timedelta(days[0])).isoformat(),
+        "event_days": len(days), "notice_h": notice, "sigma": sigma, "seed": seed, "margin_kw": margin,
+        "event_hours": int(event.sum()), "violation_hours": int((short > 1.0).sum()),
+        "shortfall_kwh": round(float(short.sum()), 1), "worst_shortfall_kw": round(float(short.max()), 0),
+        "extra_cost_aed": round(energy_cost(extra[scored], np.full(scored.sum(), cfg["tariff"]["flat_aed_per_kwh"])), 0),
+        "rebound_kw": round(float(extra[after].max()), 0), "unmet_rth": round(float(kw.unmet_rt[scored].sum()), 1),
+        "seconds": round(time.perf_counter() - t0, 1),
+    }
+
+
+def summary(rows: pd.DataFrame) -> pd.DataFrame:
+    """Per setting, over cases and seeds: share of cases with no missed hour, shortfall mean and 95th percentile."""
+
+    keys = ["weather", "event_days", "notice_h", "sigma", "margin_kw"]
+    g = rows.groupby(keys)
+    return pd.DataFrame({
+        "runs": g.size(),
+        "share_no_miss": g.violation_hours.apply(lambda v: (v == 0).mean()).round(3),
+        "shortfall_kwh_mean": g.shortfall_kwh.mean().round(1),
+        "shortfall_kwh_p95": g.shortfall_kwh.quantile(0.95).round(1),
+        "extra_cost_aed_mean": g.extra_cost_aed.mean().round(0),
+        "rebound_kw_mean": g.rebound_kw.mean().round(0),
+    }).reset_index()
 
 
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--workers", type=int, default=4)
-    workers = parser.parse_args().workers
-    cfg, sc, load, *_, lead = week_setup()
+    parser.add_argument("--limit", type=int, default=0, help="run only the first K jobs (smoke test)")
+    args = parser.parse_args()
+    cfg = load_config()
+    sc = tomllib.loads((ROOT / "configs" / "scenarios.toml").read_text())
     e, seeds = sc["events"], sc["forecast"]["seeds"]
-    lo, hi = cfg["incentive"]["peak_window_h"]
-    window_load = load[lead:lead + WEEK_H].reshape(7, 24)[:, lo:hi]
+    noisy = [s for s in sc["forecast"]["sigma_at_24h"] if s > 0]
     jobs = []
-    for n in (e["single_days"], e["repeated_days"]):
-        days = tuple(event_days(window_load, n))
+    for weather, days in cases(cfg, sc):
         for notice in e["notice_h"]:
-            jobs.append((days, notice, 0.0, 0.0, 0))
-            jobs += [(days, notice, sg, mg, sd) for sd in seeds for sg in sc["forecast"]["sigma_at_24h"] if sg > 0 for mg in e["cap_margin_kw"]]
-    rows = ["event_days,notice_h,sigma,seed,margin_kw,event_hours,violation_hours,shortfall_kwh,worst_shortfall_kw,extra_cost_aed,unmet_rth"]
-    with Pool(workers) as pool:
-        for i, (job, hours, viol, short, worst, extra, unmet, secs) in enumerate(pool.imap_unordered(run, jobs), 1):
-            days, notice, sg, mg, sd = job
-            rows.append(f"{'-'.join(map(str, days))},{notice},{sg},{sd},{mg:.0f},{hours},{viol},{short:.1f},{worst:.0f},{extra:.0f},{unmet:.1f}")
-            print(f"{job}: {secs:.0f} s, violations {viol}/{hours} ({i}/{len(jobs)})", flush=True)
-    (ROOT / "results" / "mpc_events.csv").write_text("\n".join(rows) + "\n")
+            jobs.append((weather, days, notice, 0.0, 0.0, 0))
+            jobs += [(weather, days, notice, sg, mg, sd) for sd in seeds for sg in noisy for mg in e["cap_margin_kw"]]
+    jobs = jobs[: args.limit] if args.limit else jobs
+    rows = []
+    with Pool(args.workers) as pool:
+        for i, row in enumerate(pool.imap_unordered(run, jobs, chunksize=4), 1):
+            rows.append(row)
+            if i % 100 == 0 or i == len(jobs):
+                print(f"{i}/{len(jobs)} runs, last {row['seconds']} s", flush=True)
+    out = pd.DataFrame(rows).sort_values(["weather", "event_days", "first_day", "notice_h", "sigma", "seed", "margin_kw"])
+    out.to_csv(ROOT / "results" / "mpc_events.csv", index=False)
+    summary(out).to_csv(ROOT / "results" / "mpc_events_summary.csv", index=False)
 
 
 if __name__ == "__main__":
