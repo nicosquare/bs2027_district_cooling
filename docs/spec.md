@@ -74,7 +74,9 @@ known; `configs/scenarios.toml`).
 
 ## Scenarios
 
-Seeds and scenario files are written before any policy runs.
+Seeds and scenario files are written before any policy runs. The full
+experiment plan, with the ranges and the number of instances, is in
+`docs/experiment-plan.md` (draft, for approval).
 
 1. Ordinary summer week, flat tariff.
 2. Ordinary summer week, time-of-use tariff (+ demand charge variant).
