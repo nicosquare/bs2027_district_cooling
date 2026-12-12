@@ -60,7 +60,20 @@ under which conditions is a simple rule enough?
 - Test weeks: **all 17 full weeks of June-September**, not one ordinary week.
   19-25 August and the heat week (8-14 August, +1.8 °C) stay as illustrative
   figures and as the stress case.
-- Tariffs: flat; time-of-use 1.1, 1.3, 1.5; time-of-use with a demand charge.
+- Tariffs: flat; time-of-use 1.1, 1.3, 1.5; and three demand-charge variants
+  on the flat energy price (added 12 December):
+  1. own-peak charge: per kW of the month's highest kW at any hour (structure
+     of Southern California Edison's TOU-8 facilities-related demand charge);
+  2. grid-peak charge: per kW of the month's highest kW in the 18:00-22:00
+     window (structure of Oman's cost-reflective tariff, which bills large
+     customers on their contribution to the system peak; Oman averages that
+     contribution over the year, we use the month's highest window kW,
+     PROVISIONAL);
+  3. both together.
+  Rates: to be taken from the SCE tariff sheet and Oman's regulator table
+  once verified; not yet set.
+- MPC handles demand charges from the peak metered so far in each billing
+  period (OEL branch `feature/district-cooling-mpc-demand-charge`).
 - Controllers: RB-TS, RB-T, RB-L, RB-P (time-of-use only), perfect forecast,
   MPC (error 0, 5, 10, 20 %, 3 seeds), surrogate.
 - Surrogate split: trained on MPC runs from alternate weeks, tested on the
