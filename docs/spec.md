@@ -76,7 +76,7 @@ known; `configs/scenarios.toml`).
 
 Seeds and scenario files are written before any policy runs. The full
 experiment plan, with the ranges and the number of instances, is in
-`docs/experiment-plan.md` (draft, for approval).
+`docs/experiment-plan.md` (approved 12 December 2026).
 
 1. Ordinary summer week, flat tariff.
 2. Ordinary summer week, time-of-use tariff (+ demand charge variant).

@@ -1,4 +1,4 @@
-# Experiment plan (DRAFT, for approval)
+# Experiment plan (approved 12 December 2026)
 
 The paper reports only results from this plan. Runs made before it are
 pilot runs: they debugged the simulator and set the ranges below, and are
@@ -68,16 +68,10 @@ under which conditions is a simple rule enough?
 - Sensitivity, one factor at a time (spec list), on all 17 weeks with
   perfect forecast, RB-TS and MPC at 10 % error.
 
-## Decisions for the user (recommendation first)
+## Decisions (approved 12 December 2026)
 
-1. Event days: every day of the season (recommended), or 30 random days
-   drawn with a fixed seed (6x cheaper, less complete).
-2. Margins for experiment B: 5 values, 0-2,000 kW in 500 kW steps
-   (recommended), or all 8 pilot values (about 8 h instead of 5 h).
-3. Seeds: 3 (recommended; the pilot spread between seeds was small next to
-   the spread between days), or 5.
-4. Test weeks for experiment C: all 17 season weeks (recommended), or one
-   week per month.
-5. Surrogate split: alternate weeks with two folds (recommended), or train
-   on May and October and test on June-September (different season, harder
-   test).
+1. Event days: every day of the season (not 30 random days).
+2. Margins for experiment B: 0-2,000 kW in 500 kW steps.
+3. Seeds: 3.
+4. Test weeks for experiment C: all 17 season weeks.
+5. Surrogate split: alternate weeks, two folds.
