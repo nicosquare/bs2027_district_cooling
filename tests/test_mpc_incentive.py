@@ -29,3 +29,14 @@ def test_best_staging_uses_no_more_power_than_fewest_units() -> None:
     assert best.unmet_rt.max() == 0.0
     assert (best.total_kw <= fewest.total_kw + 1e-9).all()
     assert best.chillers_on[1] == 3  # 150 RT: three units at half load beat two at 75 %
+
+
+def test_event_days_and_notice() -> None:
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
+    from mpc_events import event_days, notified
+
+    window_load = np.array([[5.0], [1.0], [9.0], [8.0], [2.0]])
+    assert event_days(window_load, 1) == [2]
+    assert event_days(window_load, 2) == [2, 3]
+    policy = notified([lambda t, s: 0, lambda t, s: 1, lambda t, s: 2], starts=[42, 66], notice_h=24)
+    assert [policy(t, 0.0) for t in (17, 18, 41, 42, 66)] == [0, 1, 1, 2, 2]

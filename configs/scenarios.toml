@@ -40,3 +40,27 @@ hours_divisor = 24.0
 # Caps as a share of the capacity payment; set a cap to 0 to switch it off.
 monthly_cap_fraction = 2.0
 annual_cap_fraction = 1.0
+
+[weeks]
+# One-week scenarios 1-5 (docs/spec.md). Decided 12 Dec, PROVISIONAL.
+# Ordinary week 19-25 Aug: the median 7-day mean load of June-September in the TMY (8,296 RT, peak 9,635 RT).
+ordinary_start = "08-19"
+# Heat week 8-14 Aug: the highest 7-day mean load (9,494 RT, reaches the 11,000 RT design peak).
+heat_start = "08-08"
+# Offset on dry-bulb for the heat week: the hottest measured 7-day mean at Dubai airport in 2021-2025 (NOAA ISD,
+# data/dubai_isd_jul_aug_2021_2025.json) exceeds the TMY's hottest July-August week by 0.7-1.8 C; the largest gap.
+heat_offset_c = 1.8
+# Days simulated before the scored week, from an empty tank, so a day-ahead notice for the first day exists.
+warmup_days = 2
+
+[events]
+# Demand-response events on the ordinary week (scenarios 4 and 5), cut over the whole peak window.
+# Scenario 4: the evening with the highest window load (19 Aug). Scenario 5: the 3 consecutive evenings with the
+# highest window load (19-21 Aug; "ending on the hottest day" is impossible inside the week, the hottest is the first).
+cut_kw = 1500.0
+single_days = 1
+repeated_days = 3
+# Hours of notice before the window opens (18:00): 24 = day-ahead (main), 6 = noon the same day (sensitivity).
+# Abu Dhabi's DR Policy gives no notice time.
+notice_h = [24, 6]
+cap_margin_kw = [0.0, 250.0, 500.0, 750.0, 1000.0, 1250.0, 1500.0, 2000.0]
