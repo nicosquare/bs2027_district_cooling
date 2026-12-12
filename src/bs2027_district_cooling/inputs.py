@@ -9,7 +9,7 @@ scaled to the design peak.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 import datetime as dt
 from pathlib import Path
 
@@ -111,12 +111,31 @@ def calibrate_load(
     return base, swing
 
 
-def cooling_load_rt(weather: Weather, config: dict) -> np.ndarray:
-    """Hourly district load in RT from the ``[load]`` table of the plant config."""
+def cooling_load_rt(weather: Weather, config: dict, calibrated_on: Weather | None = None) -> np.ndarray:
+    """Hourly district load in RT from the ``[load]`` table of the plant config.
+
+    ``calibrated_on`` (default ``weather``) sets the base, swing and peak scaling; pass the TMY to load a
+    warmer copy of it without normalising the extra heat away.
+    """
 
     load = config["load"]
-    driver = cooling_driver(weather, load["indoor_c"], load["indoor_rh_pct"])
+    ref = weather if calibrated_on is None else calibrated_on
+    ref_driver = cooling_driver(ref, load["indoor_c"], load["indoor_rh_pct"])
     base, swing = calibrate_load(
-        driver, weather.month, load["annual_load_factor"], load["summer_daily_load_factor"]
+        ref_driver, ref.month, load["annual_load_factor"], load["summer_daily_load_factor"]
     )
-    return scale_to_peak(shape_load(driver, base, swing), load["peak_rt"])
+    if calibrated_on is None:
+        return scale_to_peak(shape_load(ref_driver, base, swing), load["peak_rt"])
+    scale = load["peak_rt"] / shape_load(ref_driver, base, swing).max()
+    return scale * shape_load(cooling_driver(weather, load["indoor_c"], load["indoor_rh_pct"]), base, swing)
+
+
+def warmer(weather: Weather, offset_c: float) -> Weather:
+    """Dry-bulb raised by ``offset_c`` at constant dew point (same moisture); humidity and wet-bulb recomputed."""
+
+    a, b = 17.625, 243.04  # Magnus, as in station.relative_humidity_pct
+    gamma = np.log(weather.relative_humidity_pct / 100.0) + a * weather.dry_bulb_c / (b + weather.dry_bulb_c)
+    dew_point = b * gamma / (a - gamma)
+    dry_bulb = weather.dry_bulb_c + offset_c
+    rh = 100.0 * np.exp(a * dew_point / (b + dew_point) - a * dry_bulb / (b + dry_bulb))
+    return replace(weather, dry_bulb_c=dry_bulb, relative_humidity_pct=rh, wet_bulb_c=wet_bulb_stull(dry_bulb, rh))

@@ -1,0 +1,77 @@
+# Scenarios and seeds (docs/spec.md, "Seeds and scenario files are written before any policy runs").
+
+[forecast]
+# Multiplicative AR(1) load-forecast error (OEL district_cooling.forecast_error); prices and weather known.
+# Levels: std of the error 24 h ahead (spec, forecasts). rho 0.95 per hour: PROVISIONAL (no Dubai
+# district-cooling forecast data; gives a smooth error that grows with lead time).
+sigma_at_24h = [0.0, 0.05, 0.10, 0.20]
+rho = 0.95
+# One seed for every level, so the levels share one error path scaled by sigma (common random numbers).
+seed = 20261209
+# Three seeds for the season study (added 10 Dec before the rerun; the first is the seed above).
+seeds = [20261209, 20261210, 20261211]
+# The controller never forecasts more than the design peak load ([load] peak_rt, 11,000 RT): the operator
+# knows the largest load its network has drawn. PROVISIONAL: without it, 10-20 % errors produced forecasts up
+# to 15,800 RT, above the 12,000 RT plant, and the plan stored cooling for that phantom load inside the window.
+clip_at_design_peak = true
+
+[mpc]
+# 48 h horizon, free end state (spec decision on MPC); first hour applied; 1 solver thread per run.
+horizon_h = 48
+mip_rel_gap = 1e-3
+
+[season]
+# MPC over the whole June-September season with the tank carried between days (incentive gap under
+# forecast error). Firm cut at the main window, planned to cap - margin; margins in plant kW.
+firm_cut_kw = 1500.0
+# 1250-2000 added 11 Dec: with the [penalty] below, the cheapest margin was the largest tested (1000).
+cap_margin_kw = [0.0, 250.0, 500.0, 750.0, 1000.0, 1250.0, 1500.0, 2000.0]
+tou_ratios = [1.1, 1.3, 1.5]
+
+[penalty]
+# Non-delivery penalty on a firm demand-response cut, applied after the runs (scripts/mpc_penalty.py).
+# Structure of the GB Capacity Market (Electricity Capacity Regulations 2014, SI 2014/2043): per MWh short, the
+# capacity price / 24 (Schedule 1 para 5(3)); capped at 200 % of the month's and 100 % of the year's capacity
+# payment (reg 41(3A)). https://www.legislation.gov.uk/uksi/2014/2043/regulation/41 ,
+# https://www.legislation.gov.uk/uksi/2014/2043/schedule/1 . Abu Dhabi publishes no per-kWh rate (DoE/PD/R01/007
+# leaves it to the DR Agreement); the payment is the cut x the capacity value of [capacity] in plant.toml.
+# Penalty per kWh short = capacity value per kW-yr / hours_divisor.
+hours_divisor = 24.0
+# Caps as a share of the capacity payment; set a cap to 0 to switch it off.
+monthly_cap_fraction = 2.0
+annual_cap_fraction = 1.0
+
+[weeks]
+# One-week scenarios 1-5 (docs/spec.md). Decided 12 Dec, PROVISIONAL.
+# Ordinary week 19-25 Aug: the median 7-day mean load of June-September in the TMY (8,296 RT, peak 9,635 RT).
+ordinary_start = "08-19"
+# Heat week 8-14 Aug: the highest 7-day mean load (9,494 RT, reaches the 11,000 RT design peak).
+heat_start = "08-08"
+# Offset on dry-bulb for the heat week: the hottest measured 7-day mean at Dubai airport in 2021-2025 (NOAA ISD,
+# data/dubai_isd_jul_aug_2021_2025.json) exceeds the TMY's hottest July-August week by 0.7-1.8 C; the largest gap.
+heat_offset_c = 1.8
+# Days simulated before the scored week, from an empty tank, so a day-ahead notice for the first day exists.
+warmup_days = 2
+
+[events]
+# Experiment B (docs/experiment-plan.md, approved 12 Dec): a demand-response event on every day of the season.
+# The pilot (one week, 19-25 Aug, 8 margins) is in git history; its results are not reported.
+# Each event cuts cut_kw below the no-tank baseline over the whole peak window. Cases: a single event on every
+# season day, and repeated events on every run of repeated_days consecutive season days.
+cut_kw = 1500.0
+single_days = 1
+repeated_days = 3
+# Hours of notice before the window opens (18:00): 24 = day-ahead (main), 6 = noon the same day (sensitivity).
+# Abu Dhabi's DR Policy gives no notice time.
+notice_h = [24, 6]
+cap_margin_kw = [0.0, 500.0, 1000.0, 1500.0, 2000.0]
+# Each case runs from warmup_days ([weeks]) before its first event, from an empty tank, to after_days after its
+# last event; the event days and the days after are scored (the day after shows the rebound).
+after_days = 1
+# Heat sensitivity: the same cases on the two hottest weeks, dry-bulb + [weeks] heat_offset_c at constant dew point,
+# load calibrated on the TMY (so the extra heat is not normalised away; peak 11,807 RT).
+heat_start = "08-08"
+heat_days = 14
+# Forecasts in the heat case are capped at the plant capacity (6 x 2,000 RT) instead of the 11,000 RT design peak,
+# which the true load exceeds there. PROVISIONAL.
+heat_forecast_cap_rt = 12000.0
