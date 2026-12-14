@@ -76,7 +76,19 @@ under which conditions is a simple rule enough?
   compare structures, not actual bills. The CPUC decision on SCE's rates
   (D.22-08-001) and Oman's tariff are cited for the structures only.
 - MPC handles demand charges from the peak metered so far in each billing
-  period (OEL branch `feature/district-cooling-mpc-demand-charge`).
+  period (OEL #78). Each scored week is its own billing period, at the
+  monthly rate x 7 x 12 / 365 (PROVISIONAL, 14 December).
+- Set-up decided 14 December (`configs/scenarios.toml` [comparison]): weeks
+  start 1 June (17 weeks) plus the heat week, 2 warm-up days from an empty
+  tank; perfect forecast at MIP gap 1e-4, 900 s limit (flagged when hit);
+  rules get the same best chiller staging as the no-tank plant; one free
+  parameter per rule, set to the best mean saving over the 17 weeks and 4
+  tariffs (RB-TS night-charge ceiling 10,000 RT, no SOC floor; RB-L set point
+  8,000 RT); the rest of that grid is the rules' sensitivity.
+- Possible addition, not yet approved: a scenario-based (SAA) MPC on the
+  demand-charge tariffs and on experiment B's events, if deterministic MPC
+  shows large harm from forecast error under demand charges. It would be
+  timed on one week and added here before any run.
 - Controllers: RB-TS, RB-T, RB-L, RB-P (time-of-use only), perfect forecast,
   MPC (error 0, 5, 10, 20 %, 3 seeds), surrogate.
 - Surrogate split: trained on MPC runs from alternate weeks, tested on the
