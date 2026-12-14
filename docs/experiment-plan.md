@@ -65,10 +65,11 @@ under which conditions is a simple rule enough?
   1. own-peak charge: per kW of the month's highest kW at any hour (structure
      of Southern California Edison's TOU-8 facilities-related demand charge);
   2. grid-peak charge: per kW of the month's highest kW in the 18:00-22:00
-     window (structure of Oman's cost-reflective tariff, which bills large
-     customers on their contribution to the system peak; Oman averages that
-     contribution over the year, we use the month's highest window kW,
-     PROVISIONAL);
+     window, after Oman's cost-reflective tariff. Oman bills the mean kW in
+     the 3 highest system-demand hours of the year, unknown in advance;
+     decided 14 December to keep a known window and monthly billing (one-week
+     runs cannot score 3 hours a year; experiment B covers unknown hours) and
+     to state both differences in the paper;
   3. both together.
   Rates (decided 12 December): both charges at the capacity value / 12 per
   kW-month, low and high (32.1 and 63.2 AED/kW-month), so the variants
