@@ -60,7 +60,35 @@ under which conditions is a simple rule enough?
 - Test weeks: **all 17 full weeks of June-September**, not one ordinary week.
   19-25 August and the heat week (8-14 August, +1.8 °C) stay as illustrative
   figures and as the stress case.
-- Tariffs: flat; time-of-use 1.1, 1.3, 1.5; time-of-use with a demand charge.
+- Tariffs: flat; time-of-use 1.1, 1.3, 1.5; and three demand-charge variants
+  on the flat energy price (added 12 December):
+  1. own-peak charge: per kW of the month's highest kW at any hour (structure
+     of Southern California Edison's TOU-8 facilities-related demand charge);
+  2. grid-peak charge: per kW of the month's highest kW in the 18:00-22:00
+     window, after Oman's cost-reflective tariff. Oman bills the mean kW in
+     the 3 highest system-demand hours of the year, unknown in advance;
+     decided 14 December to keep a known window and monthly billing (one-week
+     runs cannot score 3 hours a year; experiment B covers unknown hours) and
+     to state both differences in the paper;
+  3. both together.
+  Rates (decided 12 December): both charges at the capacity value / 12 per
+  kW-month, low and high (32.1 and 63.2 AED/kW-month), so the variants
+  compare structures, not actual bills. The CPUC decision on SCE's rates
+  (D.22-08-001) and Oman's tariff are cited for the structures only.
+- MPC handles demand charges from the peak metered so far in each billing
+  period (OEL #78). Each scored week is its own billing period, at the
+  monthly rate x 7 x 12 / 365 (PROVISIONAL, 14 December).
+- Set-up decided 14 December (`configs/scenarios.toml` [comparison]): weeks
+  start 1 June (17 weeks) plus the heat week, 2 warm-up days from an empty
+  tank; perfect forecast at MIP gap 1e-4, 900 s limit (flagged when hit);
+  rules get the same best chiller staging as the no-tank plant; one free
+  parameter per rule, set to the best mean saving over the 17 weeks and 4
+  tariffs (RB-TS night-charge ceiling 10,000 RT, no SOC floor; RB-L set point
+  8,000 RT); the rest of that grid is the rules' sensitivity.
+- Possible addition, not yet approved: a scenario-based (SAA) MPC on the
+  demand-charge tariffs and on experiment B's events, if deterministic MPC
+  shows large harm from forecast error under demand charges. It would be
+  timed on one week and added here before any run.
 - Controllers: RB-TS, RB-T, RB-L, RB-P (time-of-use only), perfect forecast,
   MPC (error 0, 5, 10, 20 %, 3 seeds), surrogate.
 - Surrogate split: trained on MPC runs from alternate weeks, tested on the
@@ -69,7 +97,8 @@ under which conditions is a simple rule enough?
 - Reported: gap to the perfect forecast (mean and spread over weeks), the
   spec's metrics, and the complexity table.
 - Sensitivity, one factor at a time (spec list), on all 17 weeks with
-  perfect forecast, RB-TS and MPC at 10 % error.
+  perfect forecast, RB-TS and MPC at 10 % error. Includes the peak window
+  12:00-18:00, DEWA's stated summer peak period (added 14 December).
 
 ## Decisions (approved 12 December 2026)
 

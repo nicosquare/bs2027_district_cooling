@@ -75,3 +75,43 @@ heat_days = 14
 # Forecasts in the heat case are capped at the plant capacity (6 x 2,000 RT) instead of the 11,000 RT design peak,
 # which the true load exceeds there. PROVISIONAL.
 heat_forecast_cap_rt = 12000.0
+
+[demand_charge]
+# Experiment C demand-charge variants on the flat energy price (decided 12 Dec). Same rate for both structures,
+# so the variants differ only in what is billed: rate per kW-month = capacity value of a [capacity] peaker
+# (plant.toml) / 12, i.e. each kW pays what the grid's peaking capacity costs (cost-reflective).
+# Structures: own peak = the month's highest kW at any hour (non-coincident facilities-related demand charge of
+# SCE TOU-8, CPUC Decision 22-08-001, pp. 29-31, https://docs.cpuc.ca.gov/PublishedDocs/Published/G000/M496/K425/496425527.PDF);
+# grid peak = the month's highest kW in the [incentive] peak window, after Oman's cost-reflective tariff
+# (transmission charge on the customer's mean kW in the 3 highest system-demand hours of the year, at least 21 days
+# apart and unknown in advance; Statement of 2020 Cost Reflective Tariffs, copy in data/,
+# https://rise.esmap.org/data/files/library/oman/Renewable%20Energy/Oman_Cost%20Reflective%20Tariffs_2020%20.pdf ).
+# Decided 14 Dec: known window and monthly billing instead (one-week runs cannot score 3 hours a year; the
+# unknown-hours part is what experiment B studies). The paper states both differences.
+# Low and high capacity values: 385.5 and 757.9 AED/kW-yr, i.e. 32.1 and 63.2 AED/kW-month.
+peakers = ["Lazard gas peaking low", "EIA CT aeroderivative"]
+variants = ["own_peak", "grid_peak", "both"]
+
+[comparison]
+# Experiment C (docs/experiment-plan.md). Test weeks: 17 consecutive 7-day blocks from 1 June (1 June - 27 September),
+# plus the heat week 8-14 August at [weeks] heat_offset_c. Each week starts [weeks] warmup_days earlier from an
+# empty tank; only the 7 days are scored. PROVISIONAL (14 Dec).
+first_week = "06-01"
+weeks = 17
+# Demand charges bill each scored week as its own period, at the monthly rate x 7 x 12 / 365 (a week cannot see the
+# month's peak). PROVISIONAL (14 Dec).
+# Rule-based settings (decided 14 Dec): charge 00:00-06:00 and discharge in the [incentive] peak window at the tank's
+# flow limit (3,000 RT). The single free parameter of each rule is the value with the best mean saving over the 17
+# weeks and 4 tariffs (flat, time-of-use 1.3, own-peak and grid-peak charges, low rate) in a grid: RB-TS night-charge
+# ceiling 9,000-12,000 RT (best 10,000) x SOC floor 0, 2,500, 5,000 RT-h (a floor never helped: 0); RB-L chiller set
+# point 7,000-10,000 RT (best 8,000). The other grid values are the rules' sensitivity. RB-P charges at the off-peak
+# price and discharges at the peak price (time-of-use only).
+rb_charge_h = [0, 6]
+rb_rate_rt = 3000.0
+rb_soc_floor_rth = 0.0
+rb_production_ceiling_rt = 10000.0
+rbl_setpoint_rt = 8000.0
+# Perfect forecast: relative MIP gap 1e-4 (at 1e-3 it lost to MPC and to the no-tank plant by up to 0.06 %, more
+# than the differences measured), at most 900 s per solve; runs that stop at the limit are flagged (solver_status).
+pf_mip_rel_gap = 1e-4
+pf_time_limit_s = 900
