@@ -2,6 +2,7 @@ import sys
 from pathlib import Path
 
 import numpy as np
+import pandas as pd
 import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
@@ -34,3 +35,13 @@ def test_rules_get_the_best_staging_for_what_the_tank_can_deliver() -> None:
     # an empty tank cannot discharge: staging follows the load, not load - request
     policy = staged(plant, np.full(1, -3000.0), np.full(1, 9000.0), np.ones(1))
     assert policy(0, 0.0) == (-3000.0, best_units(plant, 9000.0, 1.0))
+
+
+def test_a_relaunch_skips_runs_already_written() -> None:
+    from controller_comparison import pending
+
+    tou = {"tariff": "tou_1.3"}
+    jobs = [("tmy", 151, tou, "MPC", 0.1, 2, (18, 22)), ("tmy", 151, tou, "MPC", 0.1, 3, (18, 22))]
+    done = pd.DataFrame([{"weather": "tmy", "week_start": "2027-06-01", "tariff": "tou_1.3", "controller": "MPC",
+                          "sigma": 0.1, "seed": 2}])
+    assert pending(jobs, done) == jobs[1:]

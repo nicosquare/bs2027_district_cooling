@@ -80,7 +80,7 @@ under which conditions is a simple rule enough?
   monthly rate x 7 x 12 / 365 (PROVISIONAL, 14 December).
 - Set-up decided 14 December (`configs/scenarios.toml` [comparison]): weeks
   start 1 June (17 weeks) plus the heat week, 2 warm-up days from an empty
-  tank; perfect forecast at MIP gap 1e-4, 900 s limit (flagged when hit);
+  tank; perfect forecast at MIP gap 1e-4, 900 s limit (flagged when hit); MPC at most 60 s per hourly solve (15 December);
   rules get the same best chiller staging as the no-tank plant; one free
   parameter per rule, set to the best mean saving over the 17 weeks and 4
   tariffs (RB-TS night-charge ceiling 10,000 RT, no SOC floor; RB-L set point
