@@ -384,6 +384,12 @@ annual plant total against ~0.81.
       largest firm cut 2.02 MW; grid value 25-70x the operator's cost.
       Time-of-use: 1.6 MW mean cut at ratio 1.1, full firm cut from 1.3
       (eta 0.8: 1.5). Station-shaped wet-bulb: operator cost ~7 % higher.
+    - DEWA peak period (2026-12-14): DEWA's "Peak Load" page says demand is
+      highest 12:00-18:00 in summer
+      ([DEWA](https://www.dewa.gov.ae/en/about-us/sustainability/lets-make-this-summer-green/peak-load),
+      article of 2015, before most of the Solar Park; copy in data/). This
+      corrects "no peak hour" above. Decided: 18:00-22:00 stays the main
+      window; 12:00-18:00 runs as a sensitivity.
     - Storage value is always measured against the same MILP without a
       tank, so optimal staging (~0.4 % on the July week) is not credited
       to storage.

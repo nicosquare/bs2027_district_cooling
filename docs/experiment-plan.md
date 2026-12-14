@@ -84,7 +84,8 @@ under which conditions is a simple rule enough?
 - Reported: gap to the perfect forecast (mean and spread over weeks), the
   spec's metrics, and the complexity table.
 - Sensitivity, one factor at a time (spec list), on all 17 weeks with
-  perfect forecast, RB-TS and MPC at 10 % error.
+  perfect forecast, RB-TS and MPC at 10 % error. Includes the peak window
+  12:00-18:00, DEWA's stated summer peak period (added 14 December).
 
 ## Decisions (approved 12 December 2026)
 

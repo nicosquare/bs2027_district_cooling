@@ -20,8 +20,8 @@ summer_daily_load_factor = 0.88
 # https://www.energycodes.gov/sites/default/files/2023-10/PNNL_Prototype_Scorecards.xlsx
 indoor_c = 24.0
 # Indoor 50 % RH: Dubai Municipality Green Building Regulations, Article 501.03 (24 C, 50 % +/- 5 %);
-# read from a secondary copy, https://www.slideshare.net/slideshow/greenbuilding-eng/27892822 ,
-# PROVISIONAL until checked against the official Al Sa'fat document.
+# the Dubai Municipality document itself, hosted on SlideShare (no dm.gov.ae copy found; copy in data/),
+# https://www.slideshare.net/slideshow/greenbuilding-eng/27892822 .
 indoor_rh_pct = 50.0
 
 [chillers]
@@ -63,7 +63,8 @@ approach_k = 3.9
 [auxiliaries]
 # Pumps and cooling towers per RT produced: engineering estimate. Berbari (2016), DC PRO slide 21:
 # primary + secondary chilled-water pumps, condenser pump and tower fan sum to ~0.13-0.15 kW/ton at
-# design load (rising at part load), https://www.slideshare.net/slideshow/berbarigeorgepdf/258288572 . Weak source (slides): PROVISIONAL.
+# design load (rising at part load), https://www.slideshare.net/slideshow/berbarigeorgepdf/258288572 . Slide 21 gives 0.13
+# (pumps and fans) or 0.18 (with 0.05 plant auxiliaries); the slide 13 tables give 0.06. Weak source (slides): PROVISIONAL.
 kw_per_rt = 0.15
 # Fixed base: 0 until the annual check (spec decision 6) is reviewed.
 base_kw = 0.0
@@ -99,8 +100,11 @@ target_kwh_per_rth = 0.81
 
 [incentive]
 # Peak window 18:00-22:00 local, PROVISIONAL: the summer net load (demand minus PV) peaks at 19:00 and stays
-# within ~4 % of the peak from 18:00 to 22:00 (scripts/net_load_window.py, [net_load] below). DEWA publishes no
-# peak hour. The 4-hour length is our choice. Was 12:00-17:00 (gross-demand peak; Saudi system peak 13:00-17:00,
+# within ~4 % of the peak from 18:00 to 22:00 (scripts/net_load_window.py, [net_load] below). DEWA's "Peak Load" page
+# (article of 18 Sep 2015, page updated 13 Feb 2024; copy in data/) says demand is highest 12:00-18:00 in summer,
+# https://www.dewa.gov.ae/en/about-us/sustainability/lets-make-this-summer-green/peak-load . It predates most of
+# the 3,860 MW Solar Park, so we keep the net-load window as the main case and run 12:00-18:00 as a sensitivity
+# (decided 14 Dec). The 4-hour length is our choice. Was 12:00-17:00 (gross-demand peak; Saudi system peak 13:00-17:00,
 # Mahmoud et al. 2010, https://direct.ksu.edu.sa/bitstreams/70def61e-85d1-437f-89fa-68c5e4f6b018/download ),
 # kept as a sensitivity with 14-19, 16-21 and 18-23.
 peak_window_h = [18, 22]
@@ -127,8 +131,8 @@ peakers = [
 # Discount rate: Lazard after-tax WACC 7.7 % (p. 8); EIA 7.1 % (p. 15). Life 30 years (Lazard p. 28).
 discount_rate = 0.077
 life_years = 30
-# AED per USD, the dirham's peg. PROVISIONAL: Central Bank of the UAE page not reachable by script
-# (HTTP 403), to be checked by hand, https://www.centralbank.ae/en/our-operations/monetary-policy/
+# AED per USD: Central Bank of the UAE rates page, USD 3.6725 (copy in data/, saved 14 Dec 2026),
+# https://www.centralbank.ae/en/our-operations/monetary-policy/exchange-rate-policy/
 aed_per_usd = 3.6725
 
 [net_load]
