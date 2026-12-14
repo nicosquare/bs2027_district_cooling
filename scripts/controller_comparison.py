@@ -5,13 +5,15 @@
 Weeks, rule-based settings and weekly demand-charge billing: configs/scenarios.toml [comparison].
 Each week starts [weeks] warmup_days earlier from an empty tank; only its 7 days are scored, against the
 no-tank plant with its best staging. ``--window`` overrides the peak window (sensitivity, e.g. 12 18) and
-writes to separate files. Writes results/comparison[_window].csv (one row per run) and *_summary.csv.
+writes to separate files. Writes results/comparison[_window].csv (one row per run, appended as runs finish;
+a relaunch skips runs already there) and *_summary.csv.
 The surrogate runs separately (it needs the MPC runs of this script to train).
 """
 
 from __future__ import annotations
 
 import argparse
+import csv
 import datetime as dt
 from multiprocessing import Pool
 from pathlib import Path
@@ -118,7 +120,8 @@ def run(job, keep: bool = False):
     elif controller == "MPC":
         error = clipped_errors(L, H, sigma, sc["forecast"]["rho"], seed * 1000 + d0, cfg["load"]["peak_rt"]) if sigma else None
         policy = mpc(plant, L, F, price, horizon_h=H, load_error=error, demand_charge_per_kw=tariff["own"],
-                     billing_period=period, demand_charges=extra, mip_rel_gap=sc["mpc"]["mip_rel_gap"])
+                     billing_period=period, demand_charges=extra, mip_rel_gap=sc["mpc"]["mip_rel_gap"],
+                     time_limit_s=c.get("mpc_time_limit_s"))
         tr = replay(plant, L[:n], F[:n], policy, 0.0)
     else:
         if controller == "RB-TS":
@@ -147,7 +150,7 @@ def run(job, keep: bool = False):
     served = float((tr.load_rt - tr.unmet_rt)[sc_].sum())
     discharged = float(np.clip(-tr.tank_rt[sc_], 0.0, None).sum())
     row = {
-        "weather": weather, "week_start": (dt.date(YEAR, 1, 1) + dt.timedelta(d0)).isoformat(),
+        "weather": weather, "week_start": week_start(d0),
         "window": f"{window[0]}-{window[1]}", "tariff": tariff["tariff"], "controller": controller,
         "sigma": sigma, "seed": seed,
         "cost_aed": round(energy + demand, 1), "energy_cost_aed": round(energy, 1), "demand_cost_aed": round(demand, 1),
@@ -161,6 +164,20 @@ def run(job, keep: bool = False):
         "seconds": round(seconds, 1), "solver_status": status,
     }
     return (row, tr, base, warm) if keep else row
+
+
+def week_start(d0: int) -> str:
+    return (dt.date(YEAR, 1, 1) + dt.timedelta(d0)).isoformat()
+
+
+KEY = ["weather", "week_start", "tariff", "controller", "sigma", "seed"]
+
+
+def pending(jobs: list[tuple], done: pd.DataFrame) -> list[tuple]:
+    """Jobs without a row in ``done`` (a relaunch resumes after a crash)."""
+
+    seen = {(w, ws, t, c, float(sg), int(sd)) for w, ws, t, c, sg, sd in done[KEY].itertuples(index=False)}
+    return [j for j in jobs if (j[0], week_start(j[1]), j[2]["tariff"], j[3], float(j[4]), int(j[5])) not in seen]
 
 
 def jobs_for(cfg, sc, window) -> list[tuple]:
@@ -199,18 +216,25 @@ def main() -> None:
     window = tuple(args.window or cfg["incentive"]["peak_window_h"])
     jobs = jobs_for(cfg, sc, window)
     jobs = jobs[: args.limit] if args.limit else jobs
-    print(f"{len(jobs)} runs, window {window}", flush=True)
-    rows = []
-    with Pool(args.workers) as pool:
-        for i, row in enumerate(pool.imap_unordered(run, jobs, chunksize=2), 1):
-            rows.append(row)
-            if i % 50 == 0 or i == len(jobs):
-                print(f"{i}/{len(jobs)} runs, last {row['controller']} {row['seconds']} s", flush=True)
     stem = "comparison" if args.window is None else f"comparison_window_{window[0]}_{window[1]}"
-    out = pd.DataFrame(rows).sort_values(["weather", "week_start", "tariff", "controller", "sigma", "seed"])
-    out.to_csv(ROOT / "results" / f"{stem}.csv", index=False)
+    path = ROOT / "results" / f"{stem}.csv"
+    todo = pending(jobs, pd.read_csv(path)) if path.exists() else jobs
+    print(f"{len(jobs)} runs, {len(jobs) - len(todo)} already in {path.name}, window {window}", flush=True)
+    # each row is written as it finishes; workers restart every 20 runs (a long run leaked file handles)
+    with Pool(args.workers, maxtasksperchild=20) as pool, path.open("a", newline="") as f:
+        writer = None
+        for i, row in enumerate(pool.imap_unordered(run, todo, chunksize=1), 1):
+            if writer is None:
+                writer = csv.DictWriter(f, fieldnames=list(row))
+                if f.tell() == 0:
+                    writer.writeheader()
+            writer.writerow(row)
+            f.flush()
+            if i % 50 == 0 or i == len(todo):
+                print(f"{i}/{len(todo)} runs, last {row['controller']} {row['seconds']} s", flush=True)
+    out = pd.read_csv(path).sort_values(KEY)
+    out.to_csv(path, index=False)
     summary(out).to_csv(ROOT / "results" / f"{stem}_summary.csv", index=False)
-
 
 if __name__ == "__main__":
     main()

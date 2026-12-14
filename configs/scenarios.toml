@@ -115,3 +115,6 @@ rbl_setpoint_rt = 8000.0
 # than the differences measured), at most 900 s per solve; runs that stop at the limit are flagged (solver_status).
 pf_mip_rel_gap = 1e-4
 pf_time_limit_s = 900
+# MPC: at most 60 s per hourly solve, then the best plan found is applied (typical solves take 1-20 s; one
+# took 3 h in the first launch of 14 Dec).
+mpc_time_limit_s = 60
