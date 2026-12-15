@@ -118,3 +118,7 @@ pf_time_limit_s = 900
 # MPC: at most 60 s per hourly solve, then the best plan found is applied (typical solves take 1-20 s; one
 # took 3 h in the first launch of 14 Dec).
 mpc_time_limit_s = 60
+# Scenario MPC (approved 14 Dec, run separately): 10 load paths drawn with the true sigma and rho, on the six
+# demand-charge tariffs plus these energy tariffs; noisy forecasts only (at sigma 0 it equals MPC).
+smpc_scenarios = 10
+smpc_energy_tariffs = ["flat", "tou_1.3"]

@@ -45,3 +45,11 @@ def test_a_relaunch_skips_runs_already_written() -> None:
     done = pd.DataFrame([{"weather": "tmy", "week_start": "2027-06-01", "tariff": "tou_1.3", "controller": "MPC",
                           "sigma": 0.1, "seed": 2}])
     assert pending(jobs, done) == jobs[1:]
+
+
+def test_scenario_mpc_jobs() -> None:
+    from controller_comparison import scenario_jobs
+
+    cfg, sc = year_arrays("tmy")[:2]
+    jobs = scenario_jobs(cfg, sc, (18, 22))
+    assert len(jobs) == 18 * 8 * 9 and {j[3] for j in jobs} == {"SMPC"} and min(j[4] for j in jobs) > 0

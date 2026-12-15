@@ -3,10 +3,11 @@
     uv run python scripts/controller_comparison.py [--workers N] [--limit K] [--window START END]
 
 Weeks, rule-based settings and weekly demand-charge billing: configs/scenarios.toml [comparison].
-Each week starts [weeks] warmup_days earlier from an empty tank; only its 7 days are scored, against the
-no-tank plant with its best staging. ``--window`` overrides the peak window (sensitivity, e.g. 12 18) and
-writes to separate files. Writes results/comparison[_window].csv (one row per run, appended as runs finish;
-a relaunch skips runs already there) and *_summary.csv.
+Each week starts [weeks] warmup_days earlier from an empty tank. Energy is scored over the warm-up and the week,
+demand charges over the week only, against the no-tank plant with its best staging. ``--window`` overrides the peak
+window (sensitivity, e.g. 12 18) and writes to separate files; ``--scenario-mpc`` runs the scenario MPC only, into
+*_smpc files. Writes results/comparison[_window][_smpc].csv (one row per run, appended as runs finish; a relaunch
+skips runs already there) and *_summary.csv.
 The surrogate runs separately (it needs the MPC runs of this script to train).
 """
 
@@ -23,7 +24,7 @@ import numpy as np
 import pandas as pd
 
 from open_energy_lab.district_cooling import (
-    load_limiting, mpc, perfect_forecast, price_threshold, replay, time_only, time_soc,
+    load_limiting, mpc, perfect_forecast, price_threshold, replay, scenario_mpc, time_only, time_soc,
 )
 from bs2027_district_cooling.incentive import capacity_value_per_kw_year, tou_price, window_mask
 from bs2027_district_cooling.plant import build_plant
@@ -123,6 +124,14 @@ def run(job, keep: bool = False):
                      billing_period=period, demand_charges=extra, mip_rel_gap=sc["mpc"]["mip_rel_gap"],
                      time_limit_s=c.get("mpc_time_limit_s"))
         tr = replay(plant, L[:n], F[:n], policy, 0.0)
+    elif controller == "SMPC":  # same point forecast as MPC; paths drawn with the true sigma and rho
+        error = clipped_errors(L, H, sigma, sc["forecast"]["rho"], seed * 1000 + d0, cfg["load"]["peak_rt"])
+        policy = scenario_mpc(plant, L, F, price, scenarios=c["smpc_scenarios"], sigma_at_24h=sigma,
+                              rho=sc["forecast"]["rho"], horizon_h=H, load_error=error,
+                              max_load_rt=cfg["load"]["peak_rt"], demand_charge_per_kw=tariff["own"],
+                              billing_period=period, demand_charges=extra, mip_rel_gap=sc["mpc"]["mip_rel_gap"],
+                              time_limit_s=c.get("mpc_time_limit_s"), seed=seed * 1000 + d0)
+        tr = replay(plant, L[:n], F[:n], policy, 0.0)
     else:
         if controller == "RB-TS":
             req = time_soc(hr[:n], L[:n], range(lo, hi), win_h, c["rb_rate_rt"], c["rb_soc_floor_rth"],
@@ -139,15 +148,17 @@ def run(job, keep: bool = False):
     sc_ = slice(warm, n)
     kw, base, p = tr.total_kw[sc_], base_kw[start + warm:start + n], price[sc_]
     w = in_win[sc_]
+    # energy is scored from the start of the warm-up: cooling stored then is not free in the week
+    kw_all, base_all = tr.total_kw[:n], base_kw[start:start + n]
 
-    def bill(x):
-        energy = float(x @ p)
+    def bill(x_all, x):
+        energy = float(x_all @ price[:n])
         demand = tariff["own"] * x.max() + tariff["grid"] * x[w].max()
         return energy, demand
 
-    energy, demand = bill(kw)
-    b_energy, b_demand = bill(base)
-    served = float((tr.load_rt - tr.unmet_rt)[sc_].sum())
+    energy, demand = bill(kw_all, kw)
+    b_energy, b_demand = bill(base_all, base)
+    served = float((tr.load_rt - tr.unmet_rt)[:n].sum())
     discharged = float(np.clip(-tr.tank_rt[sc_], 0.0, None).sum())
     row = {
         "weather": weather, "week_start": week_start(d0),
@@ -156,7 +167,7 @@ def run(job, keep: bool = False):
         "cost_aed": round(energy + demand, 1), "energy_cost_aed": round(energy, 1), "demand_cost_aed": round(demand, 1),
         "base_cost_aed": round(b_energy + b_demand, 1),
         "saving_pct": round(100 * (1 - (energy + demand) / (b_energy + b_demand)), 3),
-        "kwh": round(float(kw.sum()), 0), "kwh_per_rth": round(float(kw.sum()) / served, 4),
+        "kwh": round(float(kw_all.sum()), 0), "kwh_per_rth": round(float(kw_all.sum()) / served, 4),
         "peak_kw": round(float(kw.max()), 0), "window_peak_kw": round(float(kw[w].max()), 0),
         "base_peak_kw": round(float(base.max()), 0), "base_window_peak_kw": round(float(base[w].max()), 0),
         "unmet_rth": round(float(tr.unmet_rt[sc_].sum()), 1),
@@ -191,6 +202,14 @@ def jobs_for(cfg, sc, window) -> list[tuple]:
     return jobs
 
 
+def scenario_jobs(cfg, sc, window) -> list[tuple]:
+    """Scenario MPC on the demand-charge tariffs, flat and the scenario's time-of-use ratio, noisy forecasts only."""
+
+    seeds, noisy = sc["forecast"]["seeds"], [s for s in sc["forecast"]["sigma_at_24h"] if s > 0]
+    keep = [t for t in tariffs(cfg, sc) if t["own"] or t["grid"] or t["tariff"] in sc["comparison"]["smpc_energy_tariffs"]]
+    return [(w, d0, t, "SMPC", sg, sd, window) for w, d0 in weeks(sc) for t in keep for sd in seeds for sg in noisy]
+
+
 def summary(rows: pd.DataFrame) -> pd.DataFrame:
     """Gap to the perfect forecast per run (% of the no-tank cost), then mean and spread over weeks."""
 
@@ -211,12 +230,14 @@ def main() -> None:
     parser.add_argument("--workers", type=int, default=4)
     parser.add_argument("--limit", type=int, default=0, help="run only the first K jobs (smoke test)")
     parser.add_argument("--window", type=int, nargs=2, default=None, help="peak window override, e.g. 12 18")
+    parser.add_argument("--scenario-mpc", action="store_true", help="scenario MPC runs only (own output file)")
     args = parser.parse_args()
     cfg, sc = year_arrays("tmy")[:2]
     window = tuple(args.window or cfg["incentive"]["peak_window_h"])
-    jobs = jobs_for(cfg, sc, window)
+    jobs = (scenario_jobs if args.scenario_mpc else jobs_for)(cfg, sc, window)
     jobs = jobs[: args.limit] if args.limit else jobs
     stem = "comparison" if args.window is None else f"comparison_window_{window[0]}_{window[1]}"
+    stem += "_smpc" if args.scenario_mpc else ""
     path = ROOT / "results" / f"{stem}.csv"
     todo = pending(jobs, pd.read_csv(path)) if path.exists() else jobs
     print(f"{len(jobs)} runs, {len(jobs) - len(todo)} already in {path.name}, window {window}", flush=True)
@@ -234,6 +255,9 @@ def main() -> None:
                 print(f"{i}/{len(todo)} runs, last {row['controller']} {row['seconds']} s", flush=True)
     out = pd.read_csv(path).sort_values(KEY)
     out.to_csv(path, index=False)
+    if args.scenario_mpc:  # the gap needs the perfect-forecast rows of the main run
+        main_rows = pd.read_csv(path.with_name(path.name.replace("_smpc", "")))
+        out = pd.concat([main_rows[main_rows.controller == "PF"], out])
     summary(out).to_csv(ROOT / "results" / f"{stem}_summary.csv", index=False)
 
 if __name__ == "__main__":
