@@ -85,10 +85,16 @@ under which conditions is a simple rule enough?
   parameter per rule, set to the best mean saving over the 17 weeks and 4
   tariffs (RB-TS night-charge ceiling 10,000 RT, no SOC floor; RB-L set point
   8,000 RT); the rest of that grid is the rules' sensitivity.
-- Possible addition, not yet approved: a scenario-based (SAA) MPC on the
-  demand-charge tariffs and on experiment B's events, if deterministic MPC
-  shows large harm from forecast error under demand charges. It would be
-  timed on one week and added here before any run.
+- Scenario-based (SAA) MPC, approved 14 December, run separately
+  (`--scenario-mpc`): 10 load paths drawn with the true error spread, a
+  shared first hour; on the six demand-charge tariffs, flat and time-of-use
+  1.3; errors 5, 10, 20 %, 3 seeds; all 18 weeks (1,296 runs). Experiment B's
+  events stay with deterministic MPC (a chance-constrained version is future
+  work).
+- Scoring (15 December): energy is billed from the start of the 2 warm-up
+  days, demand charges over the scored week only. Why: scoring only the week
+  let a controller fill the tank for free in the warm-up and beat the perfect
+  forecast.
 - Controllers: RB-TS, RB-T, RB-L, RB-P (time-of-use only), perfect forecast,
   MPC (error 0, 5, 10, 20 %, 3 seeds), surrogate.
 - Surrogate split: trained on MPC runs from alternate weeks, tested on the
