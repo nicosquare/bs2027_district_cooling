@@ -107,6 +107,14 @@ under which conditions is a simple rule enough?
   12:00-18:00, DEWA's stated summer peak period (added 14 December); that
   run uses every controller of experiment C (`--window 12 18`, 16 December),
   since it costs little.
+- Sensitivity design (approved 16 December; `configs/scenarios.toml`
+  [sensitivity], `--sensitivity VARIANT`): tariffs flat, time-of-use 1.3 and
+  the grid-peak charge at the low rate; 18 variants: tank 7,500 / 22,500 RT-h,
+  design peak 9,350 / 11,550 RT (+5 % only: at +15 % the no-tank plant cannot
+  meet the peak), chiller and auxiliary kW/RT +-15 %, round-trip efficiency
+  0.8 / 0.7, tank loss 0.04 / 0.16 %/h, windows 16-20, 20-24, 18-20, 17-23,
+  time-of-use ratios 1.2 and 2.0. Initial tank level is not varied: every run
+  starts 2 days early from an empty tank.
 
 ## Decisions (approved 12 December 2026)
 

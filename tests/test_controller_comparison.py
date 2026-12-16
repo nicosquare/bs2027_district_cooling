@@ -53,3 +53,19 @@ def test_scenario_mpc_jobs() -> None:
     cfg, sc = year_arrays("tmy")[:2]
     jobs = scenario_jobs(cfg, sc, (18, 22))
     assert len(jobs) == 18 * 8 * 9 and {j[3] for j in jobs} == {"SMPC"} and min(j[4] for j in jobs) > 0
+
+
+def test_sensitivity_variants_parse_and_size() -> None:
+    from controller_comparison import parse_variant, sensitivity_jobs
+
+    cfg, sc = year_arrays("tmy")[:2]
+    assert parse_variant("tank.capacity_rth=7500", cfg) == ((("tank", "capacity_rth", 7500.0),), None, None)
+    assert parse_variant("window=20-24", cfg) == ((), (20, 24), None)
+    assert len(sensitivity_jobs(cfg, sc, (18, 22), None)) == 17 * 3 * 5
+    assert len(sensitivity_jobs(cfg, sc, (18, 22), 2.0)) == 17 * 5
+    for v in sc["sensitivity"]["variants"]:
+        for section, key, _ in parse_variant(v, cfg)[0]:
+            assert key in cfg[section]
+    # an override reaches the plant and the no-tank baseline
+    small = year_arrays("tmy", (("chillers", "rated_kw_per_rt", 0.476),))
+    assert small[0]["chillers"]["rated_kw_per_rt"] == 0.476 and small[5].sum() < year_arrays("tmy")[5].sum()

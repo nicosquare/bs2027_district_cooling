@@ -122,3 +122,21 @@ mpc_time_limit_s = 60
 # demand-charge tariffs plus these energy tariffs; noisy forecasts only (at sigma 0 it equals MPC).
 smpc_scenarios = 10
 smpc_energy_tariffs = ["flat", "tou_1.3"]
+
+# Sensitivity, one factor at a time (spec "Sensitivity"; design approved 16 Dec): perfect forecast, RB-TS and MPC at
+# 10 % error (3 seeds) on the 17 TMY weeks, flat + time-of-use 1.3 + grid-peak charge (low rate). Base case: the
+# experiment C run. Initial tank level is not varied: every run starts 2 days early from an empty tank.
+# Plant loading +5 % only: at +15 % the no-tank plant cannot meet the peak (12,000 RT of chillers).
+[sensitivity]
+tariffs = ["flat", "tou_1.3", "grid_peak|Lazard gas peaking low"]
+sigma = 0.10
+variants = [
+  "tank.capacity_rth=7500", "tank.capacity_rth=22500",
+  "load.peak_rt=9350", "load.peak_rt=11550",
+  "chillers.rated_kw_per_rt=0.476", "chillers.rated_kw_per_rt=0.644",
+  "auxiliaries.kw_per_rt=0.1275", "auxiliaries.kw_per_rt=0.1725",
+  "tank.round_trip_efficiency=0.8", "tank.round_trip_efficiency=0.7",
+  "tank.loss_per_hour=0.0004", "tank.loss_per_hour=0.0016",
+  "window=16-20", "window=20-24", "window=18-20", "window=17-23",
+  "tou=1.2", "tou=2.0",
+]
