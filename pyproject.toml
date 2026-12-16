@@ -10,7 +10,7 @@ readme = "README.md"
 requires-python = ">=3.12,<3.13"
 license = { file = "LICENSE" }
 dependencies = [
-    "open-energy-lab",
+    "open-energy-lab[learn]",
     "scipy>=1.13",
 ]
 

@@ -100,6 +100,12 @@ under which conditions is a simple rule enough?
 - Surrogate split: trained on MPC runs from alternate weeks, tested on the
   other weeks, then the roles are swapped (two folds), so every week is
   tested once by a model that never saw it.
+- Surrogate set-up (decided 16 December; `configs/scenarios.toml`
+  [surrogate], OEL #84): gradient-boosted trees imitating MPC with an exact
+  forecast; flat, time-of-use 1.3 and the grid-peak charge at the low rate;
+  TMY weeks only; tested on the same forecasts (0-20 %, 3 seeds) as MPC, with
+  the rules' chiller staging (510 runs). `--train-surrogate`, then
+  `--surrogate`.
 - Reported: gap to the perfect forecast (mean and spread over weeks), the
   spec's metrics, and the complexity table.
 - Sensitivity, one factor at a time (spec list), on all 17 weeks with

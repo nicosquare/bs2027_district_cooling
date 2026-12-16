@@ -140,3 +140,10 @@ variants = [
   "window=16-20", "window=20-24", "window=18-20", "window=17-23",
   "tou=1.2", "tou=2.0",
 ]
+
+# Surrogate (spec controller 4; decided 16 Dec): gradient-boosted trees (scikit-learn defaults) fitted to MPC with an
+# exact forecast; folds of alternate TMY weeks from [comparison] first_week (decision 5 of the plan); tested on the
+# same forecasts (errors, seeds) as MPC, staging as for the rules.
+[surrogate]
+tariffs = ["flat", "tou_1.3", "grid_peak|Lazard gas peaking low"]
+seed = 0
