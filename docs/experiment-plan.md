@@ -104,7 +104,9 @@ under which conditions is a simple rule enough?
   spec's metrics, and the complexity table.
 - Sensitivity, one factor at a time (spec list), on all 17 weeks with
   perfect forecast, RB-TS and MPC at 10 % error. Includes the peak window
-  12:00-18:00, DEWA's stated summer peak period (added 14 December).
+  12:00-18:00, DEWA's stated summer peak period (added 14 December); that
+  run uses every controller of experiment C (`--window 12 18`, 16 December),
+  since it costs little.
 
 ## Decisions (approved 12 December 2026)
 
