@@ -6,7 +6,8 @@ Weeks, rule-based settings and weekly demand-charge billing: configs/scenarios.t
 Each week starts [weeks] warmup_days earlier from an empty tank. Energy is scored over the warm-up and the week,
 demand charges over the week only, against the no-tank plant with its best staging. ``--window`` overrides the peak
 window (sensitivity, e.g. 12 18) and writes to separate files; ``--scenario-mpc`` runs the scenario MPC only, into
-*_smpc files; ``--sensitivity VARIANT`` runs one [sensitivity] variant into results/sensitivity_*.csv. Writes
+*_smpc files; ``--train-surrogate`` then ``--surrogate`` fit and run the surrogate (results/comparison_sur*);
+``--sensitivity VARIANT`` runs one [sensitivity] variant into results/sensitivity_*.csv. Writes
 results/comparison[_window][_smpc].csv (one row per run, appended as runs finish; a relaunch
 skips runs already there) and *_summary.csv.
 The surrogate runs separately (it needs the MPC runs of this script to train).
@@ -16,6 +17,7 @@ from __future__ import annotations
 
 import argparse
 import csv
+import pickle
 import datetime as dt
 from multiprocessing import Pool
 from pathlib import Path
@@ -25,7 +27,8 @@ import numpy as np
 import pandas as pd
 
 from open_energy_lab.district_cooling import (
-    load_limiting, mpc, perfect_forecast, price_threshold, replay, scenario_mpc, time_only, time_soc,
+    SurrogateInputs, fit_surrogate, load_limiting, mpc, perfect_forecast, price_threshold, replay, scenario_mpc,
+    surrogate_dataset, surrogate_policy, time_only, time_soc,
 )
 from bs2027_district_cooling.incentive import capacity_value_per_kw_year, tou_price, window_mask
 from bs2027_district_cooling.plant import build_plant
@@ -36,6 +39,8 @@ from mpc_incentive import clipped_errors
 ROOT = Path(__file__).resolve().parents[1]
 RULES = ["RB-TS", "RB-T", "RB-L", "RB-P"]
 OVERRIDES: tuple = ()  # plant-config overrides of a sensitivity variant, set in every worker
+MODELS = ROOT / "results" / "surrogate_models.pkl"
+_MODELS: dict = {}
 
 
 def set_overrides(overrides: tuple) -> None:
@@ -53,6 +58,49 @@ def parse_variant(variant: str, cfg) -> tuple[tuple, tuple | None, float | None]
         return (), None, float(value)
     section, key = name.split(".")
     return ((section, key, float(value)),), None, None
+
+
+def surrogate_rows(job) -> tuple[str, int, np.ndarray, np.ndarray]:
+    """Training rows from one MPC run with an exact forecast: (tariff, fold, features, tank flows)."""
+
+    _, tr, _, _, x = run(job, keep=True)
+    features, flows = surrogate_dataset(tr, x, 0.0)
+    _, sc = year_arrays("tmy")[:2]
+    return job[2]["tariff"], fold(sc, job[1]), features, flows
+
+
+def train_surrogates(cfg, sc, window, workers: int) -> None:
+    """MPC (exact forecast) on every TMY week and [surrogate] tariff; one model per tariff and test fold, fitted
+    on the other fold's weeks. Writes results/surrogate_rows.npz and results/surrogate_models.pkl."""
+
+    keep = [t for t in tariffs(cfg, sc) if t["tariff"] in sc["surrogate"]["tariffs"]]
+    jobs = [(w, d0, t, "MPC", 0.0, 0, window) for w, d0 in weeks(sc) if w == "tmy" for t in keep]
+    with Pool(workers) as pool:
+        rows = pool.map(surrogate_rows, jobs, chunksize=1)
+    np.savez_compressed(ROOT / "results" / "surrogate_rows.npz", **{
+        f"{t}|fold{f}|{i}|{name}": a for i, (t, f, x, y) in enumerate(rows) for name, a in (("x", x), ("y", y))})
+    models = {}
+    for t in keep:
+        for test_fold in (0, 1):
+            train = [(x, y) for name, f, x, y in rows if name == t["tariff"] and f != test_fold]
+            models[(t["tariff"], test_fold)] = fit_surrogate(np.vstack([x for x, _ in train]),
+                                                             np.concatenate([y for _, y in train]),
+                                                             seed=sc["surrogate"]["seed"])
+    MODELS.write_bytes(pickle.dumps(models))
+    print(f"{len(models)} models from {len(rows)} MPC runs", flush=True)
+
+
+def surrogate_jobs(cfg, sc, window) -> list[tuple]:
+    """The surrogate on every TMY week (tested by the model of the other fold), [surrogate] tariffs, all errors."""
+
+    seeds, noisy = sc["forecast"]["seeds"], [s for s in sc["forecast"]["sigma_at_24h"] if s > 0]
+    keep = [t for t in tariffs(cfg, sc) if t["tariff"] in sc["surrogate"]["tariffs"]]
+    jobs = []
+    for w, d0 in weeks(sc):
+        if w == "tmy":
+            for t in keep:
+                jobs += [(w, d0, t, "SUR", 0.0, 0, window)] + [(w, d0, t, "SUR", sg, sd, window) for sd in seeds for sg in noisy]
+    return jobs
 
 
 def sensitivity_jobs(cfg, sc, window, tou: float | None) -> list[tuple]:
@@ -116,7 +164,23 @@ def staged(plant, request, load, factor):
         q = min(max(r, -min(k.max_discharge_rt, kept - s_min, load[t])), room)
         return r, best_units(plant, load[t] + q, factor[t])
 
+    if hasattr(request, "observe"):  # e.g. the surrogate's peak features
+        policy.observe = request.observe
     return policy
+
+
+def fold(sc, d0: int) -> int:
+    """Surrogate fold of a TMY week: alternate weeks from [comparison] first_week."""
+
+    return (d0 - doy(sc["comparison"]["first_week"])) // 7 % 2
+
+
+def surrogate_model(tariff: str, test_fold: int):
+    """Model for a tariff, fitted on the other fold's weeks (``--train-surrogate``)."""
+
+    if not _MODELS:
+        _MODELS.update(pickle.loads(MODELS.read_bytes()))
+    return _MODELS[(tariff, test_fold)]
 
 
 def weeks(sc) -> list[tuple[str, int]]:
@@ -126,7 +190,8 @@ def weeks(sc) -> list[tuple[str, int]]:
 
 
 def run(job, keep: bool = False):
-    """One run; ``keep`` also returns the replay trace and the no-tank kW over the scored week."""
+    """One run; ``keep`` also returns the replay trace, the no-tank kW over the scored week, the warm-up hours
+    and the surrogate inputs (exact forecast)."""
 
     weather, d0, tariff, controller, sigma, seed, window = job
     cfg, sc, load, factor, hour, base_kw = year_arrays(weather, OVERRIDES)
@@ -148,6 +213,10 @@ def run(job, keep: bool = False):
     lo, hi = c["rb_charge_h"]
     win_h = range(*window)
 
+    def inputs(error=None):  # what a surrogate sees (as MPC: true load, its forecast error, clock, prices)
+        return SurrogateInputs(L, F, price, hr, in_win, capacity_rth=plant.tank.capacity_rth, load_error=error,
+                               billing_period=period)
+
     t0, status = time.perf_counter(), ""
     if controller == "PF":
         s = perfect_forecast(plant, L[:n], F[:n], price[:n], 0.0, demand_charge_per_kw=tariff["own"],
@@ -161,6 +230,10 @@ def run(job, keep: bool = False):
                      billing_period=period, demand_charges=extra, mip_rel_gap=sc["mpc"]["mip_rel_gap"],
                      time_limit_s=c.get("mpc_time_limit_s"))
         tr = replay(plant, L[:n], F[:n], policy, 0.0)
+    elif controller == "SUR":  # chiller staging as for the rules
+        error = clipped_errors(L, H, sigma, sc["forecast"]["rho"], seed * 1000 + d0, cfg["load"]["peak_rt"]) if sigma else None
+        policy = surrogate_policy(surrogate_model(tariff["tariff"], fold(sc, d0)), inputs(error))
+        tr = replay(plant, L[:n], F[:n], staged(plant, policy, L[:n], F[:n]), 0.0)
     elif controller == "SMPC":  # same point forecast as MPC; paths drawn with the true sigma and rho
         error = clipped_errors(L, H, sigma, sc["forecast"]["rho"], seed * 1000 + d0, cfg["load"]["peak_rt"])
         policy = scenario_mpc(plant, L, F, price, scenarios=c["smpc_scenarios"], sigma_at_24h=sigma,
@@ -211,7 +284,7 @@ def run(job, keep: bool = False):
         "discharged_rth": round(discharged, 0), "cycles": round(discharged / plant.tank.capacity_rth, 2),
         "seconds": round(seconds, 1), "solver_status": status,
     }
-    return (row, tr, base, warm) if keep else row
+    return (row, tr, base, warm, inputs()) if keep else row
 
 
 def week_start(d0: int) -> str:
@@ -268,12 +341,19 @@ def main() -> None:
     parser.add_argument("--limit", type=int, default=0, help="run only the first K jobs (smoke test)")
     parser.add_argument("--window", type=int, nargs=2, default=None, help="peak window override, e.g. 12 18")
     parser.add_argument("--scenario-mpc", action="store_true", help="scenario MPC runs only (own output file)")
+    parser.add_argument("--train-surrogate", action="store_true", help="MPC training runs and surrogate models")
+    parser.add_argument("--surrogate", action="store_true", help="surrogate runs only (own output file)")
     parser.add_argument("--sensitivity", default=None, help="one entry of [sensitivity] variants, e.g. tank.capacity_rth=7500")
     args = parser.parse_args()
     cfg, sc = year_arrays("tmy")[:2]
     window = tuple(args.window or cfg["incentive"]["peak_window_h"])
     overrides = ()
-    if args.sensitivity is not None:
+    if args.train_surrogate:
+        train_surrogates(cfg, sc, window, args.workers)
+        return
+    if args.surrogate:
+        jobs, stem = surrogate_jobs(cfg, sc, window), "comparison_sur"
+    elif args.sensitivity is not None:
         if args.sensitivity not in sc["sensitivity"]["variants"]:
             raise SystemExit(f"{args.sensitivity} is not in configs/scenarios.toml [sensitivity] variants")
         overrides, win, tou = parse_variant(args.sensitivity, cfg)
@@ -302,8 +382,8 @@ def main() -> None:
                 print(f"{i}/{len(todo)} runs, last {row['controller']} {row['seconds']} s", flush=True)
     out = pd.read_csv(path).sort_values(KEY)
     out.to_csv(path, index=False)
-    if args.scenario_mpc:  # the gap needs the perfect-forecast rows of the main run
-        main_rows = pd.read_csv(path.with_name(path.name.replace("_smpc", "")))
+    if args.scenario_mpc or args.surrogate:  # the gap needs the perfect-forecast rows of the main run
+        main_rows = pd.read_csv(ROOT / "results" / "comparison.csv")
         out = pd.concat([main_rows[main_rows.controller == "PF"], out])
     summary(out).to_csv(ROOT / "results" / f"{stem}_summary.csv", index=False)
 

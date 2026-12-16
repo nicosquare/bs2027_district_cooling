@@ -69,3 +69,17 @@ def test_sensitivity_variants_parse_and_size() -> None:
     # an override reaches the plant and the no-tank baseline
     small = year_arrays("tmy", (("chillers", "rated_kw_per_rt", 0.476),))
     assert small[0]["chillers"]["rated_kw_per_rt"] == 0.476 and small[5].sum() < year_arrays("tmy")[5].sum()
+
+
+def test_surrogate_folds_alternate_weeks_and_staging_keeps_observe() -> None:
+    from controller_comparison import fold, surrogate_jobs
+
+    cfg, sc = year_arrays("tmy")[:2]
+    assert [fold(sc, d0) for _, d0 in weeks(sc)[:4]] == [0, 1, 0, 1]
+    assert len(surrogate_jobs(cfg, sc, (18, 22))) == 17 * 3 * 10
+
+    def request(t, soc):
+        return 0.0
+
+    request.observe = lambda t, kw: None
+    assert staged(build_plant(cfg), request, np.ones(3), np.ones(3)).observe is request.observe
