@@ -47,11 +47,19 @@ def doy(month_day: str) -> int:
     return (dt.date(YEAR, month, day) - dt.date(YEAR, 1, 1)).days
 
 
-def year_arrays(weather_kind: str):
-    """Load, chiller factor, hour and no-tank baseline kW over the whole year (cached per process)."""
+def year_arrays(weather_kind: str, overrides: tuple = ()):
+    """Load, chiller factor, hour and no-tank baseline kW over the whole year (cached per process).
 
-    if weather_kind not in _YEARS:
+    ``overrides``: ``((section, key, value), ...)`` applied to configs/plant.toml (sensitivity runs).
+    """
+
+    key = (weather_kind, overrides)
+    if key not in _YEARS:
         cfg = load_config()
+        for section, name, value in overrides:
+            if name not in cfg[section]:
+                raise KeyError(f"{section}.{name} is not in configs/plant.toml")
+            cfg[section][name] = value
         sc = tomllib.loads((ROOT / "configs" / "scenarios.toml").read_text())
         tmy = load_weather(ROOT / "data" / "dubai_tmy.json", year=YEAR)
         weather = tmy if weather_kind == "tmy" else warmer(tmy, sc["weeks"]["heat_offset_c"])
@@ -61,8 +69,8 @@ def year_arrays(weather_kind: str):
                       chillers_on=best_staging(build_plant(cfg, storage=False), load, factor))
         if base.unmet_rt.max() > 1e-6:
             raise RuntimeError("unmet cooling without a tank")
-        _YEARS[weather_kind] = (cfg, sc, load, factor, weather.hour, base.total_kw)
-    return _YEARS[weather_kind]
+        _YEARS[key] = (cfg, sc, load, factor, weather.hour, base.total_kw)
+    return _YEARS[key]
 
 
 def cases(cfg, sc) -> list[tuple[str, tuple[int, ...]]]:

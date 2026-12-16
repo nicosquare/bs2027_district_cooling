@@ -6,7 +6,8 @@ Weeks, rule-based settings and weekly demand-charge billing: configs/scenarios.t
 Each week starts [weeks] warmup_days earlier from an empty tank. Energy is scored over the warm-up and the week,
 demand charges over the week only, against the no-tank plant with its best staging. ``--window`` overrides the peak
 window (sensitivity, e.g. 12 18) and writes to separate files; ``--scenario-mpc`` runs the scenario MPC only, into
-*_smpc files. Writes results/comparison[_window][_smpc].csv (one row per run, appended as runs finish; a relaunch
+*_smpc files; ``--sensitivity VARIANT`` runs one [sensitivity] variant into results/sensitivity_*.csv. Writes
+results/comparison[_window][_smpc].csv (one row per run, appended as runs finish; a relaunch
 skips runs already there) and *_summary.csv.
 The surrogate runs separately (it needs the MPC runs of this script to train).
 """
@@ -34,6 +35,42 @@ from mpc_incentive import clipped_errors
 
 ROOT = Path(__file__).resolve().parents[1]
 RULES = ["RB-TS", "RB-T", "RB-L", "RB-P"]
+OVERRIDES: tuple = ()  # plant-config overrides of a sensitivity variant, set in every worker
+
+
+def set_overrides(overrides: tuple) -> None:
+    global OVERRIDES
+    OVERRIDES = overrides
+
+
+def parse_variant(variant: str, cfg) -> tuple[tuple, tuple | None, float | None]:
+    """``section.key=value`` (plant config), ``window=START-END`` or ``tou=RATIO``."""
+
+    name, value = variant.split("=")
+    if name == "window":
+        return (), tuple(int(h) for h in value.split("-")), None
+    if name == "tou":
+        return (), None, float(value)
+    section, key = name.split(".")
+    return ((section, key, float(value)),), None, None
+
+
+def sensitivity_jobs(cfg, sc, window, tou: float | None) -> list[tuple]:
+    """Perfect forecast, RB-TS and MPC at [sensitivity] sigma on the TMY weeks and [sensitivity] tariffs."""
+
+    v = sc["sensitivity"]
+    if tou is None:
+        keep = [t for t in tariffs(cfg, sc) if t["tariff"] in v["tariffs"]]
+    else:
+        keep = [{"tariff": f"tou_{tou}", "ratio": tou, "own": 0.0, "grid": 0.0}]
+    jobs = []
+    for weather, d0 in weeks(sc):
+        if weather != "tmy":
+            continue
+        for t in keep:
+            jobs += [(weather, d0, t, ctl, 0.0, 0, window) for ctl in ("PF", "RB-TS")]
+            jobs += [(weather, d0, t, "MPC", v["sigma"], sd, window) for sd in sc["forecast"]["seeds"]]
+    return jobs
 
 
 def tariffs(cfg, sc) -> list[dict]:
@@ -92,7 +129,7 @@ def run(job, keep: bool = False):
     """One run; ``keep`` also returns the replay trace and the no-tank kW over the scored week."""
 
     weather, d0, tariff, controller, sigma, seed, window = job
-    cfg, sc, load, factor, hour, base_kw = year_arrays(weather)
+    cfg, sc, load, factor, hour, base_kw = year_arrays(weather, OVERRIDES)
     if weather == "heat":  # forecasts capped at the plant, as in experiment B
         cfg = {**cfg, "load": {**cfg["load"], "peak_rt": sc["events"]["heat_forecast_cap_rt"]}}
     c, H = sc["comparison"], sc["mpc"]["horizon_h"]
@@ -231,18 +268,28 @@ def main() -> None:
     parser.add_argument("--limit", type=int, default=0, help="run only the first K jobs (smoke test)")
     parser.add_argument("--window", type=int, nargs=2, default=None, help="peak window override, e.g. 12 18")
     parser.add_argument("--scenario-mpc", action="store_true", help="scenario MPC runs only (own output file)")
+    parser.add_argument("--sensitivity", default=None, help="one entry of [sensitivity] variants, e.g. tank.capacity_rth=7500")
     args = parser.parse_args()
     cfg, sc = year_arrays("tmy")[:2]
     window = tuple(args.window or cfg["incentive"]["peak_window_h"])
-    jobs = (scenario_jobs if args.scenario_mpc else jobs_for)(cfg, sc, window)
+    overrides = ()
+    if args.sensitivity is not None:
+        if args.sensitivity not in sc["sensitivity"]["variants"]:
+            raise SystemExit(f"{args.sensitivity} is not in configs/scenarios.toml [sensitivity] variants")
+        overrides, win, tou = parse_variant(args.sensitivity, cfg)
+        window = win or window
+        jobs = sensitivity_jobs(cfg, sc, window, tou)
+        stem = "sensitivity_" + args.sensitivity.replace("=", "_")
+    else:
+        jobs = (scenario_jobs if args.scenario_mpc else jobs_for)(cfg, sc, window)
+        stem = "comparison" if args.window is None else f"comparison_window_{window[0]}_{window[1]}"
+        stem += "_smpc" if args.scenario_mpc else ""
     jobs = jobs[: args.limit] if args.limit else jobs
-    stem = "comparison" if args.window is None else f"comparison_window_{window[0]}_{window[1]}"
-    stem += "_smpc" if args.scenario_mpc else ""
     path = ROOT / "results" / f"{stem}.csv"
     todo = pending(jobs, pd.read_csv(path)) if path.exists() else jobs
     print(f"{len(jobs)} runs, {len(jobs) - len(todo)} already in {path.name}, window {window}", flush=True)
     # each row is written as it finishes; workers restart every 20 runs (a long run leaked file handles)
-    with Pool(args.workers, maxtasksperchild=20) as pool, path.open("a", newline="") as f:
+    with Pool(args.workers, initializer=set_overrides, initargs=(overrides,), maxtasksperchild=20) as pool, path.open("a", newline="") as f:
         writer = None
         for i, row in enumerate(pool.imap_unordered(run, todo, chunksize=1), 1):
             if writer is None:
