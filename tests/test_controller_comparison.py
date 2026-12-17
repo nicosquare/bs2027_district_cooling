@@ -93,3 +93,17 @@ def test_event_rule_holds_the_cap_and_pays_for_its_charge() -> None:
         assert row["controller"] == "RB-E" and row["violation_hours"] == 0 and row["unmet_rth"] == 0.0
         assert row["extra_cost_aed"] > 0.0  # flat tariff: stored cooling costs energy, billed from the run start
         assert row["end_soc_rth"] >= 0.0 and row["extra_cost_aed"] <= row["extra_cost_raw_aed"]
+
+
+def test_event_surrogate_inputs_carry_announced_events() -> None:
+    from mpc_events import fold, run
+    from open_energy_lab.district_cooling import EVENT_FEATURE_NAMES, surrogate_features
+
+    assert fold((200,)) != fold((207,)) and fold((200,)) == fold((214,))
+    _, trace, x = run(("tmy", (200,), 24, 0.0, 0.0, 0, "RB-E"), keep=True)
+    names = list(x.feature_names)
+    assert names[-3:] == list(EVENT_FEATURE_NAMES)
+    start = 24 * 2 + 18  # the event opens after the 2 warm-up days, at 18:00
+    before = dict(zip(names, surrogate_features(x, start - 25, 0.0, 0.0, 0.0)))
+    after = dict(zip(names, surrogate_features(x, start - 24, 0.0, 0.0, 0.0)))
+    assert before["event_cut_kw"] == 0.0 and (after["hours_to_event"], after["event_cut_kw"]) == (24, 1500.0)
