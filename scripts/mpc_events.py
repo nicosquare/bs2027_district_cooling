@@ -7,7 +7,8 @@ The grid announces each event ``notice_h`` hours before its window opens. Until 
 know about it and plans for the flat tariff alone; from the notice on, it plans to the event cap - margin.
 The cap is the no-tank baseline minus the cut in the event's window hours. Each case starts ``warmup_days``
 before its first event from an empty tank; the event days and ``after_days`` are scored, except the extra
-energy cost, which is billed from the run start (warm-up included).
+energy cost, which is billed from the run start (warm-up included), less a credit for the cooling left in the
+tank at the end (valued at the no-tank plant's kWh per RTh and the flat price).
 Writes results/mpc_events.csv (one row per run) and results/mpc_events_summary.csv (per setting, over cases).
 """
 
@@ -150,13 +151,20 @@ def run(job):
     after = scored & (np.arange(n) >= starts[-1] + hi - lo)
     extra = kw.total_kw - base_kw[:n]
     short = np.maximum(e["cut_kw"] + extra[event], 0.0)
+    flat = cfg["tariff"]["flat_aed_per_kwh"]
+    raw = energy_cost(extra, np.full(n, flat))
+    # cooling left in the tank at the end was paid for but not used: credit it at the no-tank plant's kWh per RTh
+    end_soc = float(kw.soc_rth[-1])
+    credit = end_soc * base_kw[:n].sum() / load[:n].sum() * flat
     return {
         "controller": controller, "weather": weather, "first_day": (dt.date(YEAR, 1, 1) + dt.timedelta(days[0])).isoformat(),
         "event_days": len(days), "notice_h": notice, "sigma": sigma, "seed": seed, "margin_kw": margin,
         "event_hours": int(event.sum()), "violation_hours": int((short > 1.0).sum()),
         "shortfall_kwh": round(float(short.sum()), 1), "worst_shortfall_kw": round(float(short.max()), 0),
         # billed from the run start: energy stored in the warm-up or before the event day is not free
-        "extra_cost_aed": round(energy_cost(extra, np.full(n, cfg["tariff"]["flat_aed_per_kwh"])), 0),
+        "extra_cost_raw_aed": round(raw, 0),
+        "end_soc_rth": round(end_soc, 0),
+        "extra_cost_aed": round(float(raw - credit), 0),
         "rebound_kw": round(float(extra[after].max()), 0), "unmet_rth": round(float(kw.unmet_rt[scored].sum()), 1),
         "seconds": round(time.perf_counter() - t0, 1),
     }
