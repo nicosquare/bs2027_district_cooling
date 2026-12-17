@@ -9,7 +9,7 @@ Three trees, each on the runs that share one set of candidate controllers:
 - events: experiment B; label = the cheapest controller with no missed hour (RB-E at 0 margin, MPC or SUR at their
   smallest margin with no miss), or "none".
 Prints each tree, its accuracy on held-out weeks (two folds, alternate weeks) and the label shares. Writes
-results/regime_tree.txt.
+results/regime_tree.txt and each tree as TikZ (paper/figures/fig6b_<name>.tex), subtrees with one label merged.
 """
 
 from __future__ import annotations
@@ -23,7 +23,13 @@ from sklearn.tree import DecisionTreeClassifier, export_text
 
 ROOT = Path(__file__).resolve().parents[1]
 RES = ROOT / "results"
-DEPTH, LEAF = 3, 0.03  # shallow, every leaf holds at least 3 % of the rows
+DEPTH, LEAF = 4, 0.03  # shallow, every leaf holds at least 3 % of the rows
+FIGURES = ROOT / "paper" / "figures"
+NAMES = {"price_ratio": "price ratio", "own_peak_charge": "own-peak charge?", "grid_peak_charge": "grid-peak charge?",
+         "high_demand_rate": "high demand rate?", "forecast_error": "forecast error", "window_h": "window (h)",
+         "round_trip": "round trip", "tank_rth": "tank (RT\\,h)", "heat_wave": "heat wave?", "event_days": "event days",
+         "warning_h": "warning (h)"}
+LABELS = {"SMPC": "scenario MPC", "SUR": "surrogate", "idle": "idle tank", "none": "none reliable", "RB-E": "rule RB-E"}
 
 
 def tariff_features(tariff: str) -> dict:
@@ -103,7 +109,47 @@ def event_rows() -> pd.DataFrame:
     return rows.rename(columns={"controller": "label", "sigma": "forecast_error", "notice_h": "warning_h"})
 
 
-def fit(rows: pd.DataFrame, features: list[str], week: pd.Series, title: str, out: io.StringIO) -> None:
+def tikz(model, features: list[str]) -> str:
+    """The fitted tree as a TikZ picture; a subtree whose leaves all give one label is drawn as that leaf."""
+
+    tr, classes = model.tree_, model.classes_
+
+    def label(i):
+        return classes[tr.value[i][0].argmax()]
+
+    def labels(i):
+        return {label(i)} if tr.children_left[i] == -1 else labels(tr.children_left[i]) | labels(tr.children_right[i])
+
+    nodes, edges, leaves = [], [], [0]
+
+    def place(i, depth):
+        if len(labels(i)) == 1:
+            x = leaves[0]
+            leaves[0] += 1
+            share = tr.value[i][0].max() / tr.value[i][0].sum()
+            name = LABELS.get(label(i), label(i))
+            nodes.append((i, x, depth, f"\\textbf{{{name}}}\\\\{share:.0%}".replace("%", "\\,\\%"), "a"))
+            return x
+        f, thr = features[tr.feature[i]], tr.threshold[i]
+        xs = [place(tr.children_left[i], depth + 1), place(tr.children_right[i], depth + 1)]
+        binary = f.endswith(("charge", "rate", "wave"))
+        text = NAMES[f] if binary else f"{NAMES[f]} $\\leq$ {thr:.0%}".replace("%", "\\,\\%") if f == "forecast_error" else f"{NAMES[f]} $\\leq$ {thr:.3g}"
+        edges.extend([(i, tr.children_left[i], "no" if binary else "yes"), (i, tr.children_right[i], "yes" if binary else "no")])
+        x = sum(xs) / 2
+        nodes.append((i, x, depth, text, "q"))
+        return x
+
+    place(0, 0)
+    out = ["\\begin{tikzpicture}[font=\\tiny, q/.style={draw, rounded corners=2pt, fill=gray!10, align=center, inner sep=1.5pt},"
+           " a/.style={draw, rounded corners=2pt, align=center, inner sep=1.5pt, text width=13mm}]"]
+    out += [f"\\node[{st}] (n{i}) at ({x * 15:.1f}mm, {-d * 10:.1f}mm) {{{t}}};" for i, x, d, t, st in nodes]
+    kept = {i for i, *_ in nodes}
+    out += [f"\\draw[gray] (n{a}) -- node[fill=white, inner sep=0.5pt] {{{t}}} (n{b});" for a, b, t in edges
+            if a in kept and b in kept]
+    return "\n".join(out + ["\\end{tikzpicture}", ""])
+
+
+def fit(rows: pd.DataFrame, features: list[str], week: pd.Series, title: str, out: io.StringIO, name: str) -> None:
     x, y = rows[features].to_numpy(float), rows.label.to_numpy()
     fold = (pd.to_datetime(week).dt.day_of_year // 7 % 2).to_numpy()
     acc = []
@@ -115,18 +161,19 @@ def fit(rows: pd.DataFrame, features: list[str], week: pd.Series, title: str, ou
           f"majority label {pd.Series(y).value_counts(normalize=True).iloc[0]:.2f}", file=out)
     print(pd.Series(y).value_counts(normalize=True).round(3).to_string(), file=out)
     print(export_text(model, feature_names=features, show_weights=False), file=out)
+    (FIGURES / f"fig6b_{name}.tex").write_text(f"% Fitted by scripts/regime_tree.py: {title}, held-out accuracy {np.mean(acc):.2f}\n" + tikz(model, features))
 
 
 def main() -> None:
     out = io.StringIO()
     t = tariff_rows()
     fit(t, ["price_ratio", "own_peak_charge", "grid_peak_charge", "high_demand_rate", "forecast_error", "window_h"],
-        t.week_start, "tariffs (experiment C, both windows)", out)
+        t.week_start, "tariffs (experiment C, both windows)", out, "tariffs")
     s = sensitivity_rows()
     fit(s, ["round_trip", "tank_rth", "window_h", "price_ratio", "grid_peak_charge"], s.week_start,
-        "sensitivity (MPC 10 %, RB-TS, idle)", out)
+        "sensitivity (MPC 10 %, RB-TS, idle)", out, "sensitivity")
     e = event_rows()
-    fit(e, ["heat_wave", "event_days", "warning_h", "forecast_error"], e.first_day, "events (cheapest with no miss)", out)
+    fit(e, ["heat_wave", "event_days", "warning_h", "forecast_error"], e.first_day, "events (cheapest with no miss)", out, "events")
     (RES / "regime_tree.txt").write_text(out.getvalue())
     print(out.getvalue())
 
