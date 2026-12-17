@@ -186,6 +186,37 @@ def fig4_comparison():
     save(fig, "fig4_comparison")
 
 
+def fig5_events():
+    """Share of event cases with no missed hour against the safety margin, by warning, weather and length."""
+
+    rows = pd.concat([pd.read_csv(RES / f) for f in ("mpc_events.csv", "events_sur.csv", "events_rule.csv")])
+    sigma = 0.1
+    fig, axes = plt.subplots(2, 4, figsize=(FULL, 3.0), sharex=True, sharey=True, constrained_layout=True)
+    panels = [("tmy", 1, "ordinary, 1 day"), ("tmy", 3, "ordinary, 3 days"), ("heat", 1, "heat wave, 1 day"),
+              ("heat", 3, "heat wave, 3 days")]
+    for i, notice in enumerate((24, 6)):
+        for j, (weather, days, title) in enumerate(panels):
+            ax = axes[i, j]
+            d = rows[(rows.weather == weather) & (rows.event_days == days) & (rows.notice_h == notice)]
+            for ctl, style, sg in (("MPC", "MPC", sigma), ("SUR", "SUR", sigma), ("RB-E", "RULE", 0.0)):
+                x = d[(d.controller == ctl) & (d.sigma == sg)]
+                share = x.groupby("margin_kw").violation_hours.apply(lambda v: (v == 0).mean() * 100)
+                ax.plot(share.index / 1000, share.values, **STYLE[style])
+            ax.set(ylim=(-5, 105), xticks=[0, 1, 2])
+            if i == 0:
+                ax.set_title(title)
+            if j == 0:
+                ax.set_ylabel(f"{notice} h warning:\nno miss (\\%)")
+            if i == 1:
+                ax.set_xlabel("margin (MW)")
+            grid(ax)
+    handles = [plt.Line2D([], [], **{**STYLE["MPC"], "label": "MPC, 10\\% error"}),
+               plt.Line2D([], [], **{**STYLE["SUR"], "label": "Surrogate, 10\\% error"}),
+               plt.Line2D([], [], **{**STYLE["RULE"], "label": "Rule RB-E (no forecast)"})]
+    fig.legend(handles=handles, ncol=3, loc="outside upper center")
+    save(fig, "fig5_events")
+
+
 def fig7_complexity():
     """Mean runtime per hourly decision against the share of the perfect-forecast saving (ToU 1.3, 10 % error)."""
 
@@ -244,7 +275,7 @@ def fig8_tornado():
     save(fig, "fig8_tornado")
 
 
-FIGURES = {1: fig1_net_load, 2: fig2_incentive_gap, 3: fig3_week, 4: fig4_comparison, 7: fig7_complexity,
+FIGURES = {1: fig1_net_load, 2: fig2_incentive_gap, 3: fig3_week, 4: fig4_comparison, 5: fig5_events, 7: fig7_complexity,
            8: fig8_tornado}
 
 
