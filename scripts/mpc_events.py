@@ -1,11 +1,13 @@
 """Experiment B: demand-response events on every day of the season, MPC under forecast error.
 
     uv run python scripts/mpc_events.py [--workers N] [--limit K]   # default 4 workers (shared-server limit)
+    uv run python scripts/mpc_events.py --rule                      # RB-E instead of MPC (no forecast)
 
 The grid announces each event ``notice_h`` hours before its window opens. Until then the controller does not
 know about it and plans for the flat tariff alone; from the notice on, it plans to the event cap - margin.
 The cap is the no-tank baseline minus the cut in the event's window hours. Each case starts ``warmup_days``
-before its first event from an empty tank; the event days and ``after_days`` are scored.
+before its first event from an empty tank; the event days and ``after_days`` are scored, except the extra
+energy cost, which is billed from the run start (warm-up included).
 Writes results/mpc_events.csv (one row per run) and results/mpc_events_summary.csv (per setting, over cases).
 """
 
@@ -40,6 +42,28 @@ def notified(policies, starts, notice_h):
         return policies[sum(s - notice_h <= t for s in starts)](t, soc)
 
     return policy
+
+
+def event_rule(plant, load, factor, starts, notice_h, window_h, cap_kw, margin_kw, rate_rt):
+    """RB-E: idle until an event is announced; then charge at ``rate_rt`` until the event opens, and in its hours
+    discharge the least (50 RT steps) that holds the plant at ``cap_kw - margin_kw``, judged on the hour's
+    measured load. Gets the rules' best staging (``staged``)."""
+
+    from controller_comparison import best_units, staged  # imports this module, so imported late
+
+    def kw_at(production, f):  # plant power with the tank idle and the best units
+        n = best_units(plant, production, f)
+        return replay(plant, [production], [f], [0.0], 0.0, chillers_on=[n]).total_kw[0]
+
+    def policy(t, soc):
+        if any(s <= t < s + window_h for s in starts):
+            for d in np.arange(0.0, rate_rt + 1.0, 50.0):
+                if d > load[t] or kw_at(load[t] - d, factor[t]) <= cap_kw[t] - margin_kw:
+                    break
+            return -float(min(d, load[t]))
+        return rate_rt if any(s - notice_h <= t < s for s in starts) else 0.0
+
+    return staged(plant, policy, load, factor)
 
 
 def doy(month_day: str) -> int:
@@ -88,7 +112,8 @@ def cases(cfg, sc) -> list[tuple[str, tuple[int, ...]]]:
 
 
 def run(job):
-    weather, days, notice, sigma, margin, seed = job
+    weather, days, notice, sigma, margin, seed, *controller = job
+    controller = controller[0] if controller else "MPC"
     cfg, sc, load, factor, hour, base_kw = year_arrays(weather)
     e, H = sc["events"], sc["mpc"]["horizon_h"]
     start = 24 * (days[0] - sc["weeks"]["warmup_days"])
@@ -109,8 +134,13 @@ def run(job):
         return make_policy(cfg, sc_cut, load, factor, hour, known, cfg["tariff"]["flat_aed_per_kwh"], base_kw,
                            "cut", sigma, margin, seed * 1000 + days[0] if sigma else 0)
 
-    policy = notified([policy_for(k) for k in range(len(starts) + 1)], starts, notice)
     n = end - start
+    if controller == "RB-E":
+        cap = base_kw - e["cut_kw"]
+        policy = event_rule(build_plant(cfg), load, factor, starts, notice, hi - lo, cap, margin,
+                            sc["comparison"]["rb_rate_rt"])
+    else:
+        policy = notified([policy_for(k) for k in range(len(starts) + 1)], starts, notice)
     t0 = time.perf_counter()
     kw = replay(build_plant(cfg), load[:n], factor[:n], policy, 0.0)
     event = np.zeros(n, bool)
@@ -121,11 +151,12 @@ def run(job):
     extra = kw.total_kw - base_kw[:n]
     short = np.maximum(e["cut_kw"] + extra[event], 0.0)
     return {
-        "weather": weather, "first_day": (dt.date(YEAR, 1, 1) + dt.timedelta(days[0])).isoformat(),
+        "controller": controller, "weather": weather, "first_day": (dt.date(YEAR, 1, 1) + dt.timedelta(days[0])).isoformat(),
         "event_days": len(days), "notice_h": notice, "sigma": sigma, "seed": seed, "margin_kw": margin,
         "event_hours": int(event.sum()), "violation_hours": int((short > 1.0).sum()),
         "shortfall_kwh": round(float(short.sum()), 1), "worst_shortfall_kw": round(float(short.max()), 0),
-        "extra_cost_aed": round(energy_cost(extra[scored], np.full(scored.sum(), cfg["tariff"]["flat_aed_per_kwh"])), 0),
+        # billed from the run start: energy stored in the warm-up or before the event day is not free
+        "extra_cost_aed": round(energy_cost(extra, np.full(n, cfg["tariff"]["flat_aed_per_kwh"])), 0),
         "rebound_kw": round(float(extra[after].max()), 0), "unmet_rth": round(float(kw.unmet_rt[scored].sum()), 1),
         "seconds": round(time.perf_counter() - t0, 1),
     }
@@ -150,6 +181,7 @@ def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--workers", type=int, default=4)
     parser.add_argument("--limit", type=int, default=0, help="run only the first K jobs (smoke test)")
+    parser.add_argument("--rule", action="store_true", help="RB-E on every case, notice and margin (no forecast)")
     args = parser.parse_args()
     cfg = load_config()
     sc = tomllib.loads((ROOT / "configs" / "scenarios.toml").read_text())
@@ -158,6 +190,9 @@ def main() -> None:
     jobs = []
     for weather, days in cases(cfg, sc):
         for notice in e["notice_h"]:
+            if args.rule:
+                jobs += [(weather, days, notice, 0.0, mg, 0, "RB-E") for mg in e["cap_margin_kw"]]
+                continue
             jobs.append((weather, days, notice, 0.0, 0.0, 0))
             jobs += [(weather, days, notice, sg, mg, sd) for sd in seeds for sg in noisy for mg in e["cap_margin_kw"]]
     jobs = jobs[: args.limit] if args.limit else jobs
@@ -168,8 +203,9 @@ def main() -> None:
             if i % 100 == 0 or i == len(jobs):
                 print(f"{i}/{len(jobs)} runs, last {row['seconds']} s", flush=True)
     out = pd.DataFrame(rows).sort_values(["weather", "event_days", "first_day", "notice_h", "sigma", "seed", "margin_kw"])
-    out.to_csv(ROOT / "results" / "mpc_events.csv", index=False)
-    summary(out).to_csv(ROOT / "results" / "mpc_events_summary.csv", index=False)
+    stem = "events_rule" if args.rule else "mpc_events"
+    out.to_csv(ROOT / "results" / f"{stem}.csv", index=False)
+    summary(out).to_csv(ROOT / "results" / f"{stem}_summary.csv", index=False)
 
 
 if __name__ == "__main__":
