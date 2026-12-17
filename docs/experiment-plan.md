@@ -51,6 +51,14 @@ warning time matter?
   the 11,000 RT design peak (PROVISIONAL).
 - Size: 242 cases x 2 warnings x 46 = about 22,000 runs, about 5 h on the
   node with 16 workers.
+- Scoring fix (17 December): the extra energy cost is billed from the run
+  start, warm-up included; before, cooling stored before the event day was
+  free (as in experiment C before 15 December). The 13 December run is
+  superseded; missed hours, shortfall and rebound do not change.
+- Rule (17 December): RB-E on the same cases, warnings and margins (no
+  forecast, 2,420 runs): idle until the warning, then charge at 3,000 RT;
+  in event hours discharge the least that holds the plant at the cap minus
+  the margin, judged on the hour's measured load. `--rule`.
 
 ## Experiment C: controller comparison (scenarios 1-3 and 6)
 
