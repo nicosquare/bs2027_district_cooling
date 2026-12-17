@@ -63,6 +63,12 @@ warning time matter?
   forecast, 2,420 runs): idle until the warning, then charge at 3,000 RT;
   in event hours discharge the least that holds the plant at the cap minus
   the margin, judged on the hour's measured load. `--rule`.
+- Surrogate (17 December, OEL #85): gradient-boosted trees imitating MPC with
+  an exact forecast on every TMY case, warning and margin (about 2,400 runs),
+  with event features (hours to the next announced event hour, in-event flag,
+  cut + margin); two folds by alternate weeks of the first event day. Tested
+  on the same jobs as MPC (heat cases never in training), with the rules'
+  staging. `--train-surrogate`, then `--surrogate`.
 
 ## Experiment C: controller comparison (scenarios 1-3 and 6)
 

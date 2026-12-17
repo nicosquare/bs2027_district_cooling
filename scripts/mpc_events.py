@@ -2,6 +2,8 @@
 
     uv run python scripts/mpc_events.py [--workers N] [--limit K]   # default 4 workers (shared-server limit)
     uv run python scripts/mpc_events.py --rule                      # RB-E instead of MPC (no forecast)
+    uv run python scripts/mpc_events.py --train-surrogate           # trees imitating MPC (exact forecast), TMY
+    uv run python scripts/mpc_events.py --surrogate                 # SUR on the MPC grid of cases
 
 The grid announces each event ``notice_h`` hours before its window opens. Until then the controller does not
 know about it and plans for the flat tariff alone; from the notice on, it plans to the event cap - margin.
@@ -18,22 +20,27 @@ import argparse
 import datetime as dt
 from multiprocessing import Pool
 from pathlib import Path
+import pickle
 import time
 import tomllib
 
 import numpy as np
 import pandas as pd
 
-from open_energy_lab.district_cooling import replay
+from open_energy_lab.district_cooling import (
+    SurrogateInputs, fit_surrogate, forecast_error, replay, surrogate_dataset, surrogate_policy,
+)
 from bs2027_district_cooling.incentive import energy_cost
 from bs2027_district_cooling.inputs import cooling_load_rt, load_weather, warmer
 from bs2027_district_cooling.plant import build_plant, load_config, temperature_factor
 
-from mpc_incentive import best_staging, make_policy
+from mpc_incentive import best_staging, clipped_errors, make_policy
 
 ROOT = Path(__file__).resolve().parents[1]
 YEAR = 2027
 _YEARS: dict = {}
+MODELS = ROOT / "results" / "event_surrogate_models.pkl"
+_MODELS: dict = {}
 
 
 def notified(policies, starts, notice_h):
@@ -112,7 +119,21 @@ def cases(cfg, sc) -> list[tuple[str, tuple[int, ...]]]:
     return out
 
 
-def run(job):
+def fold(days) -> int:
+    """Surrogate fold of a case: alternate weeks of its first event day."""
+
+    return days[0] // 7 % 2
+
+
+def event_model(test_fold: int):
+    if not _MODELS:
+        _MODELS.update(pickle.loads(MODELS.read_bytes()))
+    return _MODELS[test_fold]
+
+
+def run(job, keep: bool = False):
+    """One run; ``keep`` also returns the replay trace and the surrogate inputs (training rows)."""
+
     weather, days, notice, sigma, margin, seed, *controller = job
     controller = controller[0] if controller else "MPC"
     cfg, sc, load, factor, hour, base_kw = year_arrays(weather)
@@ -136,7 +157,32 @@ def run(job):
                            "cut", sigma, margin, seed * 1000 + days[0] if sigma else 0)
 
     n = end - start
-    if controller == "RB-E":
+    event = np.zeros(n, bool)
+    for s in starts:
+        event[s:s + hi - lo] = True
+
+    def inputs():  # what the surrogate knows, with the same forecast error as MPC (make_policy)
+        f, case_seed = sc["forecast"], seed * 1000 + days[0]
+        error = None
+        if sigma and f["clip_at_design_peak"]:
+            error = clipped_errors(load, H, sigma, f["rho"], case_seed, cfg["load"]["peak_rt"])
+        elif sigma:
+            error = forecast_error(load.size, H, sigma, f["rho"], case_seed)
+        known_from = np.full(load.size, 10**6)
+        for s in starts:
+            known_from[s:s + hi - lo] = s - notice
+        return SurrogateInputs(load, factor, cfg["tariff"]["flat_aed_per_kwh"], hour, (hour >= lo) & (hour < hi),
+                               capacity_rth=cfg["tank"]["capacity_rth"], load_error=error,
+                               billing_period=np.full(load.size, -1),
+                               event_cut_kw=np.where(np.isin(np.arange(load.size), np.flatnonzero(event)),
+                                                     e["cut_kw"] + margin, 0.0),
+                               event_known_from=known_from)
+
+    if controller == "SUR":
+        from controller_comparison import staged  # imports this module, so imported late
+
+        policy = staged(build_plant(cfg), surrogate_policy(event_model(fold(days)), inputs()), load, factor)
+    elif controller == "RB-E":
         cap = base_kw - e["cut_kw"]
         policy = event_rule(build_plant(cfg), load, factor, starts, notice, hi - lo, cap, margin,
                             sc["comparison"]["rb_rate_rt"])
@@ -144,9 +190,6 @@ def run(job):
         policy = notified([policy_for(k) for k in range(len(starts) + 1)], starts, notice)
     t0 = time.perf_counter()
     kw = replay(build_plant(cfg), load[:n], factor[:n], policy, 0.0)
-    event = np.zeros(n, bool)
-    for s in starts:
-        event[s:s + hi - lo] = True
     scored = np.arange(n) >= starts[0] - lo
     after = scored & (np.arange(n) >= starts[-1] + hi - lo)
     extra = kw.total_kw - base_kw[:n]
@@ -156,7 +199,7 @@ def run(job):
     # cooling left in the tank at the end was paid for but not used: credit it at the no-tank plant's kWh per RTh
     end_soc = float(kw.soc_rth[-1])
     credit = end_soc * base_kw[:n].sum() / load[:n].sum() * flat
-    return {
+    row = {
         "controller": controller, "weather": weather, "first_day": (dt.date(YEAR, 1, 1) + dt.timedelta(days[0])).isoformat(),
         "event_days": len(days), "notice_h": notice, "sigma": sigma, "seed": seed, "margin_kw": margin,
         "event_hours": int(event.sum()), "violation_hours": int((short > 1.0).sum()),
@@ -168,6 +211,33 @@ def run(job):
         "rebound_kw": round(float(extra[after].max()), 0), "unmet_rth": round(float(kw.unmet_rt[scored].sum()), 1),
         "seconds": round(time.perf_counter() - t0, 1),
     }
+    return (row, kw, inputs()) if keep else row
+
+
+def surrogate_rows(job):
+    _, trace, x = run(job, keep=True)
+    features, flows = surrogate_dataset(trace, x, 0.0)
+    return fold(job[1]), features, flows
+
+
+def train_surrogates(cfg, sc, workers: int) -> None:
+    """MPC (exact forecast) on every TMY case, warning and margin; one tree per test fold, fitted on the other
+    fold's cases. Writes results/event_surrogate_rows.npz and results/event_surrogate_models.pkl."""
+
+    e = sc["events"]
+    jobs = [(w, days, notice, 0.0, mg, 0) for w, days in cases(cfg, sc) if w == "tmy"
+            for notice in e["notice_h"] for mg in e["cap_margin_kw"]]
+    with Pool(workers) as pool:
+        rows = pool.map(surrogate_rows, jobs, chunksize=1)
+    np.savez_compressed(ROOT / "results" / "event_surrogate_rows.npz", **{
+        f"fold{f}|{i}|{name}": a for i, (f, x, y) in enumerate(rows) for name, a in (("x", x), ("y", y))})
+    models = {}
+    for test_fold in (0, 1):
+        train = [(x, y) for f, x, y in rows if f != test_fold]
+        models[test_fold] = fit_surrogate(np.vstack([x for x, _ in train]), np.concatenate([y for _, y in train]),
+                                          seed=sc["surrogate"]["seed"])
+    MODELS.write_bytes(pickle.dumps(models))
+    print(f"{len(models)} models from {len(jobs)} MPC runs", flush=True)
 
 
 def summary(rows: pd.DataFrame) -> pd.DataFrame:
@@ -190,9 +260,14 @@ def main() -> None:
     parser.add_argument("--workers", type=int, default=4)
     parser.add_argument("--limit", type=int, default=0, help="run only the first K jobs (smoke test)")
     parser.add_argument("--rule", action="store_true", help="RB-E on every case, notice and margin (no forecast)")
+    parser.add_argument("--train-surrogate", action="store_true", help="fit the event surrogates, then stop")
+    parser.add_argument("--surrogate", action="store_true", help="SUR on the same jobs as MPC")
     args = parser.parse_args()
     cfg = load_config()
     sc = tomllib.loads((ROOT / "configs" / "scenarios.toml").read_text())
+    if args.train_surrogate:
+        train_surrogates(cfg, sc, args.workers)
+        return
     e, seeds = sc["events"], sc["forecast"]["seeds"]
     noisy = [s for s in sc["forecast"]["sigma_at_24h"] if s > 0]
     jobs = []
@@ -201,8 +276,9 @@ def main() -> None:
             if args.rule:
                 jobs += [(weather, days, notice, 0.0, mg, 0, "RB-E") for mg in e["cap_margin_kw"]]
                 continue
-            jobs.append((weather, days, notice, 0.0, 0.0, 0))
-            jobs += [(weather, days, notice, sg, mg, sd) for sd in seeds for sg in noisy for mg in e["cap_margin_kw"]]
+            grid = [(weather, days, notice, 0.0, 0.0, 0)]
+            grid += [(weather, days, notice, sg, mg, sd) for sd in seeds for sg in noisy for mg in e["cap_margin_kw"]]
+            jobs += [j + ("SUR",) for j in grid] if args.surrogate else grid
     jobs = jobs[: args.limit] if args.limit else jobs
     rows = []
     with Pool(args.workers) as pool:
@@ -211,7 +287,7 @@ def main() -> None:
             if i % 100 == 0 or i == len(jobs):
                 print(f"{i}/{len(jobs)} runs, last {row['seconds']} s", flush=True)
     out = pd.DataFrame(rows).sort_values(["weather", "event_days", "first_day", "notice_h", "sigma", "seed", "margin_kw"])
-    stem = "events_rule" if args.rule else "mpc_events"
+    stem = "events_rule" if args.rule else "events_sur" if args.surrogate else "mpc_events"
     out.to_csv(ROOT / "results" / f"{stem}.csv", index=False)
     summary(out).to_csv(ROOT / "results" / f"{stem}_summary.csv", index=False)
 
