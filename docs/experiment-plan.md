@@ -55,6 +55,10 @@ warning time matter?
   start, warm-up included; before, cooling stored before the event day was
   free (as in experiment C before 15 December). The 13 December run is
   superseded; missed hours, shortfall and rebound do not change.
+- Cooling left in the tank at the end of a run is credited at the no-tank
+  plant's kWh per RTh and the flat price (decided 17 December); rows keep
+  the uncredited cost (`extra_cost_raw_aed`) and the end state
+  (`end_soc_rth`).
 - Rule (17 December): RB-E on the same cases, warnings and margins (no
   forecast, 2,420 runs): idle until the warning, then charge at 3,000 RT;
   in event hours discharge the least that holds the plant at the cap minus

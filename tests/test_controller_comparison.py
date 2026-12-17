@@ -92,3 +92,4 @@ def test_event_rule_holds_the_cap_and_pays_for_its_charge() -> None:
         row = run(("tmy", (200,), notice, 0.0, 0.0, 0, "RB-E"))
         assert row["controller"] == "RB-E" and row["violation_hours"] == 0 and row["unmet_rth"] == 0.0
         assert row["extra_cost_aed"] > 0.0  # flat tariff: stored cooling costs energy, billed from the run start
+        assert row["end_soc_rth"] >= 0.0 and row["extra_cost_aed"] <= row["extra_cost_raw_aed"]
