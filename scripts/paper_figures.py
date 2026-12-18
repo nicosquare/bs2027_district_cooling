@@ -81,7 +81,9 @@ def save(fig, name):
 
 
 def tmy(name):
-    d = pd.read_csv(RES / f"{name}.csv")
+    from credit import comparison  # rule and surrogate runs credited for the cooling left at the end
+
+    d = comparison(name)
     return d[d.weather == "tmy"]
 
 
@@ -189,7 +191,9 @@ def fig4_comparison():
 def fig5_events():
     """Share of event cases with no missed hour against the safety margin, by warning, weather and length."""
 
-    rows = pd.concat([pd.read_csv(RES / f) for f in ("mpc_events.csv", "events_sur.csv", "events_rule.csv")])
+    from credit import events
+
+    rows = pd.concat([events(f) for f in ("mpc_events", "events_sur", "events_rule")])
     sigma = 0.1
     fig, axes = plt.subplots(2, 4, figsize=(FULL, 3.0), sharex=True, sharey=True, constrained_layout=True)
     panels = [("tmy", 1, "ordinary, 1 day"), ("tmy", 3, "ordinary, 3 days"), ("heat", 1, "heat wave, 1 day"),

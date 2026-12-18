@@ -23,7 +23,9 @@ KEYS = ["controller", "sigma", "notice_h", "event_days"]
 
 
 def load_runs() -> pd.DataFrame:
-    e = pd.concat([pd.read_csv(RES / f) for f in ("mpc_events.csv", "events_sur.csv", "events_rule.csv")])
+    from credit import events  # extra cost credited for the cooling left at the end (scripts/credit.py)
+
+    e = pd.concat([events(f) for f in ("mpc_events", "events_sur", "events_rule")])
     e["fold"] = (pd.to_datetime(e.first_day).dt.day_of_year - 1) // 7 % 2
     e["ok"] = e.violation_hours == 0
     return e.reset_index(drop=True)

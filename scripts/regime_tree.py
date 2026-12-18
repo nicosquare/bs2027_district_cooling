@@ -21,6 +21,8 @@ import numpy as np
 import pandas as pd
 from sklearn.tree import DecisionTreeClassifier, export_text
 
+from credit import comparison  # rule and surrogate runs credited for the cooling left at the end
+
 ROOT = Path(__file__).resolve().parents[1]
 RES = ROOT / "results"
 DEPTH, LEAF = 4, 0.03  # shallow, every leaf holds at least 3 % of the rows
@@ -52,8 +54,8 @@ def best(frame: pd.DataFrame, keys: list[str]) -> pd.DataFrame:
 def tariff_rows() -> pd.DataFrame:
     out = []
     for name, window in (("comparison", 4), ("comparison_window_12_18", 6)):
-        c = pd.read_csv(RES / f"{name}.csv")
-        extra = [pd.read_csv(RES / f) for f in ("comparison_smpc.csv", "comparison_sur.csv")] if window == 4 else []
+        c = comparison(name)
+        extra = [comparison(f) for f in ("comparison_smpc", "comparison_sur")] if window == 4 else []
         c = pd.concat([c, *extra])
         c = c[(c.weather == "tmy") & (c.controller != "PF")]
         rules = c[c.controller.str.startswith("RB")]
@@ -75,7 +77,7 @@ def sensitivity_rows() -> pd.DataFrame:
         if path.stem.endswith("summary"):
             continue
         variant = path.stem.removeprefix("sensitivity_")
-        s = pd.read_csv(path)
+        s = comparison(path.stem)
         s = s[(s.weather == "tmy") & (s.controller != "PF")]
         rb = s[s.controller == "RB-TS"]
         runs = s[s.controller == "MPC"][["week_start", "tariff", "seed"]].drop_duplicates()
