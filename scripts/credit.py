@@ -10,6 +10,9 @@ forecast.
   (``scripts/end_soc_check.py`` replays them). PF, MPC and SMPC get no credit; their end level is
   measured on a sample (``scripts/mpc_end_soc.py``) and reported as a bound.
 - Experiment B: every run stores its end level; the credit is recomputed here at the capped rate.
+
+RB-TS and RB-L rows are replaced by runs with their setting chosen out of sample
+(``results/rule_settings_heldout.csv``, ``scripts/rule_settings_cv.py``).
 """
 
 from __future__ import annotations
@@ -50,7 +53,15 @@ def comparison(name: str) -> pd.DataFrame:
     d["saving_raw_pct"] = d.saving_pct
     d["saving_pct"] = d.saving_pct + 100 * d.credit_aed / d.base_cost_aed
     d["cost_aed"] = d.cost_aed - d.credit_aed
-    return d.drop(columns=["end_soc_rth", "rate_cap_aed_per_rth"])
+    d = d.drop(columns=["end_soc_rth", "rate_cap_aed_per_rth"])
+    # RB-TS and RB-L with their setting chosen on the other fold (scripts/rule_settings_cv.py), already credited
+    h = pd.read_csv(RES / "rule_settings_heldout.csv")
+    h = h[h.source == name]
+    if len(h):
+        tuned = d.controller.isin(h.controller.unique())
+        assert tuned.sum() == len(h), f"{name}: {tuned.sum()} stored vs {len(h)} held-out rule runs"
+        d = pd.concat([d[~tuned], h[d.columns]], ignore_index=True)
+    return d
 
 
 @cache
