@@ -1,0 +1,538 @@
+"""Numbers and tables of the paper, read from the untracked results of the approved runs.
+
+    uv run python scripts/paper_numbers.py
+
+Writes paper/paper-notes/numbers.tex (one macro per number, each with its source file) and the tables
+paper/tables/tab*.tex. The text uses \\res{key}; an unknown key stops the LaTeX build, so no number in the
+paper can be typed by hand without a source.
+"""
+
+from __future__ import annotations
+
+from pathlib import Path
+import tomllib
+
+import numpy as np
+import pandas as pd
+
+ROOT = Path(__file__).resolve().parents[1]
+RES, PAPER = ROOT / "results", ROOT / "paper"
+CFG = tomllib.loads((ROOT / "configs" / "plant.toml").read_text())
+SC = tomllib.loads((ROOT / "configs" / "scenarios.toml").read_text())
+LOW, HIGH = "Lazard gas peaking low", "EIA CT aeroderivative"
+TARIFF_KEYS = {"flat": "flat", "tou_1.1": "tou11", "tou_1.3": "tou13", "tou_1.5": "tou15",
+               f"grid_peak|{LOW}": "gridL", f"grid_peak|{HIGH}": "gridH", f"own_peak|{LOW}": "ownL",
+               f"own_peak|{HIGH}": "ownH", f"both|{LOW}": "bothL", f"both|{HIGH}": "bothH"}
+SIGMA_KEYS = {0.0: "0", 0.05: "5", 0.1: "10", 0.2: "20"}
+lines: list[str] = []
+
+
+def fmt(x: float, nd: int) -> str:
+    """Thin-space thousands, minus sign in math mode."""
+
+    s = f"{abs(x):,.{nd}f}".replace(",", "\\,")
+    return f"$-${s}" if x < 0 and float(f"{abs(x):.{nd}f}") != 0 else s
+
+
+def define(key: str, value: float | str, nd: int = 2, source: str = "") -> str:
+    text = value if isinstance(value, str) else fmt(value, nd)
+    lines.append(f"\\defres{{{key}}}{{{text}}} % {source}")
+    return text
+
+
+def section(title: str) -> None:
+    lines.append(f"\n% --- {title}")
+
+
+def tmy(name: str) -> pd.DataFrame:
+    d = pd.read_csv(RES / f"{name}.csv")
+    return d[d.weather == "tmy"]
+
+
+# ---------------------------------------------------------------- plant and set-up (configs)
+def setup_numbers() -> None:
+    section("plant and set-up: configs/plant.toml, configs/scenarios.toml")
+    c, t, s = CFG["chillers"], CFG["tank"], "configs/plant.toml"
+    define("plant/units", c["units"], 0, s)
+    define("plant/unitRT", c["unit_capacity_rt"], 0, s)
+    define("plant/capRT", c["units"] * c["unit_capacity_rt"], 0, s)
+    define("plant/kwrt", c["rated_kw_per_rt"], 2, s)
+    define("plant/minplr", c["min_plr"], 2, s)
+    define("plant/aux", CFG["auxiliaries"]["kw_per_rt"], 2, s)
+    define("plant/chw", CFG["temperatures"]["chw_supply_c"], 1, s)
+    define("plant/approach", CFG["temperatures"]["approach_k"], 1, s)
+    define("plant/tankRTh", t["capacity_rth"], 0, s)
+    define("plant/flowRT", t["max_charge_rt"], 0, s)
+    define("plant/lossPct", 100 * t["loss_per_hour"], 2, s)
+    define("plant/eta", t["round_trip_efficiency"], 2, s)
+    define("plant/peakRT", CFG["load"]["peak_rt"], 0, s)
+    define("plant/lf", CFG["load"]["annual_load_factor"], 2, s)
+    define("plant/dlf", CFG["load"]["summer_daily_load_factor"], 2, s)
+    define("plant/price", CFG["tariff"]["flat_aed_per_kwh"], 2, s)
+    define("plant/breakeven", 1 / t["round_trip_efficiency"], 2, "1/eta, " + s)
+    win = CFG["incentive"]["peak_window_h"]
+    define("set/winStart", f"{win[0]:02d}:00", source=s)
+    define("set/winEnd", f"{win[1]:02d}:00", source=s)
+    define("set/winH", win[1] - win[0], 0, s)
+    f, m, cmp, e = SC["forecast"], SC["mpc"], SC["comparison"], SC["events"]
+    s = "configs/scenarios.toml"
+    define("set/rho", f["rho"], 2, s)
+    define("set/seeds", len(f["seeds"]), 0, s)
+    define("set/horizon", m["horizon_h"], 0, s)
+    define("set/mpcGap", 100 * m["mip_rel_gap"], 1, s + " (percent)")
+    define("set/pfGap", 100 * cmp["pf_mip_rel_gap"], 2, s + " (percent)")
+    define("set/pfLimit", cmp["pf_time_limit_s"], 0, s)
+    define("set/mpcLimit", cmp["mpc_time_limit_s"], 0, s)
+    define("set/paths", cmp["smpc_scenarios"], 0, s)
+    define("set/weeks", cmp["weeks"], 0, s)
+    define("set/warmup", SC["weeks"]["warmup_days"], 0, s)
+    define("set/heatOffset", SC["weeks"]["heat_offset_c"], 1, s)
+    define("set/ruleRate", cmp["rb_rate_rt"], 0, s)
+    define("set/ruleCeiling", cmp["rb_production_ceiling_rt"], 0, s)
+    define("set/rblSet", cmp["rbl_setpoint_rt"], 0, s)
+    define("set/chargeStart", f"{cmp['rb_charge_h'][0]:02d}:00", source=s)
+    define("set/chargeEnd", f"{cmp['rb_charge_h'][1]:02d}:00", source=s)
+    define("set/cutkW", e["cut_kw"], 0, s)
+    define("set/cutMW", e["cut_kw"] / 1000, 1, s)
+    define("set/heatCap", e["heat_forecast_cap_rt"], 0, s)
+    define("set/marginMax", max(e["cap_margin_kw"]), 0, s)
+    define("set/heatDays", e["heat_days"], 0, s)
+    define("set/firmCut", SC["season"]["firm_cut_kw"], 0, s)
+    section("load model and annual check: data/dubai_tmy.json through src/bs2027_district_cooling")
+    from bs2027_district_cooling.inputs import (calibrate_load, cooling_driver, cooling_load_rt, load_weather,
+                                                warmer)
+    from bs2027_district_cooling.plant import annual_check
+
+    tmy_w = load_weather(ROOT / "data" / "dubai_tmy.json", year=2027)
+    ld = CFG["load"]
+    b, k = calibrate_load(cooling_driver(tmy_w, ld["indoor_c"], ld["indoor_rh_pct"]), tmy_w.month,
+                          ld["annual_load_factor"], ld["summer_daily_load_factor"])
+    s = "inputs.calibrate_load on the TMY"
+    define("load/base", b, 2, s)
+    define("load/swing", k, 3, s)
+    load = cooling_load_rt(tmy_w, CFG)
+    define("load/flh", load.sum() / load.max(), 0, "inputs.cooling_load_rt, full-load hours")
+    define("load/mRTh", load.sum() / 1e6, 1, "inputs.cooling_load_rt, million RT h per year")
+    define("load/minRT", load.min(), 0, "inputs.cooling_load_rt")
+    define("load/indoor", ld["indoor_c"], 0, "configs/plant.toml")
+    define("load/indoorRH", ld["indoor_rh_pct"], 0, "configs/plant.toml")
+    heat = cooling_load_rt(warmer(tmy_w, SC["weeks"]["heat_offset_c"]), CFG, calibrated_on=tmy_w)
+    define("load/heatPeak", heat.max(), 0, "inputs.cooling_load_rt on the warmer TMY")
+    a = annual_check(tmy_w, CFG)
+    define("check/kwhrth", a["plant_kw_per_rt"], 3, "plant.annual_check, no tank, fewest chillers")
+    define("check/target", a["target_kwh_per_rth"], 2, "configs/plant.toml [calibration]")
+    define("check/gapPct", 100 * (a["target_kwh_per_rth"] - a["plant_kw_per_rt"]) / a["target_kwh_per_rth"], 0,
+           "plant.annual_check")
+    nl = CFG["net_load"]
+    define("net/pvMW", nl["pv_mw"][0], 0, "configs/plant.toml [net_load], PV in operation")
+    define("net/sysPeakMW", nl["system_peak_mw"], 0, "configs/plant.toml [net_load]")
+    cap = CFG["capacity"]
+    define("set/wacc", 100 * cap["discount_rate"], 1, "configs/plant.toml (percent)")
+    define("set/life", cap["life_years"], 0, "configs/plant.toml")
+    define("set/aedusd", cap["aed_per_usd"], 4, "configs/plant.toml")
+
+
+# ---------------------------------------------------------------- experiment A
+def experiment_a() -> None:
+    section("experiment A: results/mpc_penalty.csv, results/mpc_incentive_cuts.csv, results/mpc_incentive_tou.csv")
+    p = pd.read_csv(RES / "mpc_penalty.csv")
+    p["cost"] = p.z_aed + p.penalty_aed
+    per = p.groupby(["sigma", "peaker", "margin_kw"])[["z_aed", "penalty_aed", "cost"]].mean().reset_index()
+    pay = p.groupby("peaker").payment_aed.first()
+    value = p.groupby("peaker").value_aed_per_kw.first()
+    src = "results/mpc_penalty.csv"
+    for sigma, key in SIGMA_KEYS.items():
+        low = per[(per.sigma == sigma) & (per.peaker == LOW)].sort_values("cost").iloc[0]
+        define(f"A/Z/{key}", low.z_aed, 0, src + " mean of seeds, margin with least Z+penalty (low peaker)")
+        define(f"A/pen/{key}", low.penalty_aed, 0, src)
+        define(f"A/cost/{key}", low.cost, 0, src)
+        define(f"A/margin/{key}", low.margin_kw, 0, src)
+    define("A/Ylow", pay[LOW], 0, src)
+    define("A/Yhigh", pay[HIGH], 0, src)
+    define("A/YperkWlow", value.min(), 0, src)
+    define("A/YperkWhigh", value.max(), 0, src)
+    # Y / Z for the same peaker (its penalty rate), cheapest margin; smallest and largest over error and peaker
+    best = per.groupby(["sigma", "peaker"]).cost.min().reset_index()
+    best["ratio"] = best.peaker.map(pay) / best.cost
+    define("A/ratioMin", best.ratio.min(), 0, src + " min over error and peaker of Y / (Z + penalty)")
+    define("A/ratioMax", best.ratio.max(), 0, src + " max over error and peaker of Y / (Z + penalty)")
+    cuts = pd.read_csv(RES / "mpc_incentive_cuts.csv")
+    define("A/ZperkW", cuts[(cuts.sigma == 0)].z_aed_per_kw.iloc[0], 1, "results/mpc_incentive_cuts.csv")
+    define("A/windowHours", cuts.window_hours.iloc[0], 0, "results/mpc_incentive_cuts.csv")
+    define("A/seasonH", 24 * 122, 0, "June-September, 122 days (scripts/mpc_incentive.py season)")
+    define("A/runs", len(cuts) + len(pd.read_csv(RES / "mpc_incentive_tou.csv")), 0, "rows of mpc_incentive_cuts/tou")
+    tou = pd.read_csv(RES / "mpc_incentive_tou.csv")
+    g = tou.groupby(["ratio", "sigma"]).agg(saving=("saving_pct", "mean"), cut=("mean_window_cut_kw", "mean"),
+                                           firm=("firm_cut_kw", "min"))
+    src = "results/mpc_incentive_tou.csv"
+    define("A/tou13/saving0", g.loc[(1.3, 0.0), "saving"], 2, src)
+    define("A/tou13/saving20", g.loc[(1.3, 0.2), "saving"], 2, src)
+    define("A/tou13/cut", g.loc[(1.3, 0.0), "cut"], 0, src)
+    define("A/tou13/firm0", g.loc[(1.3, 0.0), "firm"], 0, src)
+    define("A/tou13/firm20", g.loc[(1.3, 0.2), "firm"], 0, src + " smallest over seeds")
+    define("A/tou11/cut", g.loc[(1.1, 0.0), "cut"], 0, src)
+    define("A/tou11/saving", g.loc[(1.1, 0.0), "saving"], 2, src)
+
+
+# ---------------------------------------------------------------- experiment C
+def comparison() -> dict:
+    section("experiment C: results/comparison.csv, comparison_smpc.csv, comparison_sur.csv (TMY means)")
+    base = tmy("comparison")
+    extra = pd.concat([tmy("comparison_smpc"), tmy("comparison_sur")])
+    all_ = pd.concat([base, extra])
+    m = all_.groupby(["tariff", "controller", "sigma"]).saving_pct.mean()
+    for (tariff, ctl, sigma), v in m.items():
+        define(f"C/{TARIFF_KEYS[tariff]}/{ctl}/{SIGMA_KEYS[sigma]}", v, 2,
+               "results/comparison*.csv, mean over 17 TMY weeks (and 3 seeds)")
+    pf = base[base.controller == "PF"].groupby("tariff").saving_pct.mean()
+    share = lambda tariff, ctl, sigma: 100 * m[(tariff, ctl, sigma)] / pf[tariff]  # noqa: E731
+    for tariff, ctl, sigma in [("tou_1.3", "MPC", 0.2), ("tou_1.3", "MPC", 0.1), ("tou_1.3", "SUR", 0.1),
+                               ("tou_1.3", "RB-TS", 0.0), ("tou_1.3", "RB-T", 0.0),
+                               (f"grid_peak|{HIGH}", "RB-T", 0.0), (f"grid_peak|{HIGH}", "MPC", 0.1),
+                               (f"grid_peak|{HIGH}", "SMPC", 0.1), (f"grid_peak|{LOW}", "RB-T", 0.0),
+                               (f"grid_peak|{LOW}", "MPC", 0.1), (f"grid_peak|{LOW}", "SMPC", 0.1),
+                               (f"grid_peak|{LOW}", "SUR", 0.1), (f"grid_peak|{LOW}", "SUR", 0.0)]:
+        define(f"C/share/{TARIFF_KEYS[tariff]}/{ctl}/{SIGMA_KEYS[sigma]}", share(tariff, ctl, sigma), 0,
+               "mean saving / PF mean saving, percent")
+    # weeks in which MPC loses money under the own-peak charge
+    own = base[(base.tariff == f"own_peak|{HIGH}") & (base.controller == "MPC")]
+    for sigma in (0.05, 0.2):
+        define(f"C/ownH/MPC/loseShare/{SIGMA_KEYS[sigma]}", 100 * (own[own.sigma == sigma].saving_pct < 0).mean(), 0,
+               "results/comparison.csv, share of runs with saving < 0")
+    rbt = base[(base.tariff == f"own_peak|{HIGH}") & (base.controller == "RB-T")]
+    define("C/ownH/RBT/peak", rbt.peak_kw.mean(), 0, "results/comparison.csv")
+    define("C/ownH/base/peak", rbt.base_peak_kw.mean(), 0, "results/comparison.csv")
+    # scenario MPC beats MPC: share of paired runs (demand-charge tariffs)
+    sm = tmy("comparison_smpc")
+    pair = sm.merge(base[base.controller == "MPC"], on=["week_start", "tariff", "sigma", "seed"], suffixes=("", "_m"))
+    dc = pair[pair.tariff.str.contains("peak|both")]
+    for sigma in (0.05, 0.1, 0.2):
+        x = dc[dc.sigma == sigma]
+        define(f"C/smpcBeats/{SIGMA_KEYS[sigma]}", 100 * (x.saving_pct > x.saving_pct_m).mean(), 0,
+               "comparison_smpc.csv vs comparison.csv, demand-charge runs")
+    # absolute savings and bills
+    pfrows = base[base.controller == "PF"]
+    for tariff in ("flat", "tou_1.3", f"grid_peak|{HIGH}"):
+        x = pfrows[pfrows.tariff == tariff]
+        define(f"C/pfAED/{TARIFF_KEYS[tariff]}", (x.base_cost_aed - x.cost_aed).mean(), 0, "results/comparison.csv")
+    define("C/billMin", base.base_cost_aed.min() / 1000, 0, "results/comparison.csv, thousand AED per week")
+    define("C/billMax", base.base_cost_aed.max() / 1000, 0, "results/comparison.csv, thousand AED per week")
+    # time-limited PF runs
+    lim = base[(base.controller == "PF") & base.solver_status.astype(str).str.contains("limit", case=False)]
+    define("C/pfLimited", len(lim), 0, "results/comparison.csv, solver_status")
+    assert lim.tariff.str.contains("own_peak|both").all()  # the text says so
+    # heat week
+    heat = pd.read_csv(RES / "comparison.csv")
+    heat = heat[(heat.weather == "heat") & (heat.controller == "PF")].set_index("tariff").saving_pct
+    define("C/heat/pf/gridH", heat[f"grid_peak|{HIGH}"], 2, "results/comparison.csv, heat week")
+    define("C/heat/pf/tou13", heat["tou_1.3"], 2, "results/comparison.csv, heat week")
+    # runs
+    define("C/runs", len(pd.read_csv(RES / "comparison.csv")), 0, "rows of results/comparison.csv")
+    define("C/smpcRuns", len(pd.read_csv(RES / "comparison_smpc.csv")), 0, "rows")
+    define("C/surRuns", len(pd.read_csv(RES / "comparison_sur.csv")), 0, "rows")
+    define("C/winRuns", len(pd.read_csv(RES / "comparison_window_12_18.csv")), 0, "rows")
+    # surrogate against RB-TS and MPC week by week (ToU 1.3, 10 % error)
+    sur = tmy("comparison_sur")
+    x = sur[(sur.tariff == "tou_1.3") & (sur.sigma == 0.1)].merge(
+        base[(base.tariff == "tou_1.3") & (base.controller == "RB-TS")][["week_start", "saving_pct"]],
+        on="week_start", suffixes=("", "_r"))
+    define("C/surBeatsRBTS", 100 * (x.saving_pct > x.saving_pct_r).mean(), 0, "comparison_sur vs RB-TS, ToU 1.3, 10 %")
+    mt = base[(base.controller == "MPC") & base.tariff.isin(["tou_1.3", "tou_1.5"])]
+    define("C/mpcTouAllPositive", 100 * (mt.saving_pct > 0).mean(), 0, "share of MPC ToU 1.3/1.5 runs with saving > 0")
+    for ctl, sigma in (("PF", 0.0), ("MPC", 0.1), ("RB-T", 0.0), ("RB-TS", 0.0)):
+        y = base[(base.tariff == f"grid_peak|{LOW}") & (base.controller == ctl) & (base.sigma == sigma)]
+        define(f"C/gridL/winCut/{ctl.replace('-', '')}", (y.base_window_peak_kw - y.window_peak_kw).mean(), 0,
+               "results/comparison.csv, no-tank minus run window peak, kW")
+    # 12-18 window
+    w12 = tmy("comparison_window_12_18")
+    nt = w12.drop_duplicates(["week_start"])
+    define("W/basePeakInWindow", 100 * (nt.base_window_peak_kw >= nt.base_peak_kw).mean(), 0,
+           "share of weeks whose no-tank weekly peak falls in 12:00-18:00")
+    for ctl in ("PF", "RB-T"):
+        y = w12[(w12.tariff == f"grid_peak|{HIGH}") & (w12.controller == ctl)]
+        define(f"W/gridH/winCut/{ctl.replace('-', '')}", (y.base_window_peak_kw - y.window_peak_kw).mean(), 0,
+               "results/comparison_window_12_18.csv")
+    w = w12.groupby(["tariff", "controller", "sigma"]).saving_pct.mean()
+    for (tariff, ctl, sigma), v in w.items():
+        define(f"W/{TARIFF_KEYS[tariff]}/{ctl}/{SIGMA_KEYS[sigma]}", v, 2, "results/comparison_window_12_18.csv")
+    return {"means": m, "pf": pf}
+
+
+def measures_table() -> None:
+    """Other measures at 10 % error (rules: no forecast), ToU 1.3 and grid-peak low, TMY means."""
+
+    rows = pd.concat([tmy("comparison"), tmy("comparison_smpc"), tmy("comparison_sur")])
+    order = [("PF", 0.0), ("MPC", 0.1), ("SMPC", 0.1), ("SUR", 0.1), ("RB-T", 0.0), ("RB-TS", 0.0), ("RB-L", 0.0),
+             ("RB-P", 0.0)]
+    body = []
+    for tariff, label in (("tou_1.3", "\\tToU"), (f"grid_peak|{LOW}", "\\tGridL")):
+        body.append(f"\\multicolumn{{7}}{{l}}{{\\textit{{{label}}}}} \\\\")
+        d = rows[rows.tariff == tariff]
+        for ctl, sigma in order:
+            x = d[(d.controller == ctl) & (d.sigma == sigma)]
+            if x.empty:
+                continue
+            body.append(" & ".join([
+                f"\\c{ctl.replace('-', '')}", fmt(x.saving_pct.mean(), 2), fmt(x.kwh_per_rth.mean(), 3),
+                fmt((x.base_window_peak_kw - x.window_peak_kw).mean(), 0), fmt(x.cycles.mean(), 2),
+                fmt(x.unmet_rth.sum(), 0), fmt(x.seconds.mean(), 1)]) + " \\\\")
+    write_table("tab07-measures", "Measures of performance per controller (\\nWeeks{} \\TMY weeks; \\MPC, "
+                "\\cSMPC{} and \\cSUR{} at 10\\,\\% forecast error, mean of \\res{set/seeds} seeds; rules and "
+                "\\cPF{} use no forecast). Window cut: no-tank minus controller peak in \\winText{} (kW). "
+                "Cycles: discharged cooling over tank capacity per week. Runtime: wall-clock seconds per "
+                "9-day run.", "tab:measures",
+                "lrrrrrr", "Controller & \\mSaving{} (\\%) & \\mKwRt{} & Window cut (kW) & \\mCycles{} & "
+                "\\mUnmet{} (\\RTh) & \\mRuntime{} (s)", body, wide=True)
+
+
+def comparison_table(means) -> None:
+    m, pf = means["means"], means["pf"]
+    tariffs = ["flat", "tou_1.1", "tou_1.3", "tou_1.5", f"grid_peak|{LOW}", f"grid_peak|{HIGH}", f"own_peak|{LOW}",
+               f"own_peak|{HIGH}", f"both|{LOW}", f"both|{HIGH}"]
+    names = {"flat": "\\tFlat", "tou_1.1": "\\tToUr{1.1}", "tou_1.3": "\\tToUr{1.3}", "tou_1.5": "\\tToUr{1.5}",
+             f"grid_peak|{LOW}": "\\tGridL", f"grid_peak|{HIGH}": "\\tGridH", f"own_peak|{LOW}": "\\tOwnL",
+             f"own_peak|{HIGH}": "\\tOwnH", f"both|{LOW}": "\\tBothL", f"both|{HIGH}": "\\tBothH"}
+    body = []
+    for t in tariffs:
+        get = lambda c, s: fmt(m[(t, c, s)], 2) if (t, c, s) in m else "--"  # noqa: E731
+        cells = [names[t], fmt(pf[t], 2)]
+        cells += [get("MPC", s) for s in (0.0, 0.05, 0.1, 0.2)]
+        cells += [get("SMPC", s) for s in (0.05, 0.1, 0.2)]
+        cells += [get("SUR", s) for s in (0.0, 0.1, 0.2)]
+        cells += [get(r, 0.0) for r in ("RB-T", "RB-TS", "RB-L", "RB-P")]
+        body.append(" & ".join(cells) + " \\\\")
+    head = ("\\multirow{2}{*}{Tariff} & \\multirow{2}{*}{\\cPF} & \\multicolumn{4}{c}{\\MPC, error (\\%)} & "
+            "\\multicolumn{3}{c}{\\cSMPC, error (\\%)} & \\multicolumn{3}{c}{\\cSUR, error (\\%)} & "
+            "\\multicolumn{4}{c}{Rules (no forecast)} \\\\\n & & 0 & 5 & 10 & 20 & 5 & 10 & 20 & 0 & 10 & 20 & "
+            "\\cRBT & \\cRBTS & \\cRBL & \\cRBP")
+    write_table("tab04-comparison", "Mean \\mSaving{} against the no-tank plant (\\% of the no-tank bill) over the "
+                "\\nWeeks{} \\TMY summer weeks, by tariff, controller and day-ahead forecast error (mean of "
+                "\\res{set/seeds} seeds). \\cSMPC{} was run on the flat, \\tToU{} and demand-charge tariffs at "
+                "5--20\\,\\%; \\cSUR{} on \\tFlat, \\tToU{} and \\tGridL; --: not run.", "tab:comparison",
+                "l" + "r" * 15, head, body, wide=True)
+
+
+# ---------------------------------------------------------------- experiment B
+def events() -> None:
+    section("experiment B: results/mpc_events.csv, events_rule.csv, events_sur.csv")
+    mp, su, ru = (pd.read_csv(RES / f) for f in ("mpc_events.csv", "events_sur.csv", "events_rule.csv"))
+    a = pd.concat([mp, su, ru])
+    a["ok"] = a.violation_hours == 0
+    define("B/mpcRuns", len(mp), 0, "rows of results/mpc_events.csv")
+    define("B/ruleRuns", len(ru), 0, "rows of results/events_rule.csv")
+    define("B/surRuns", len(su), 0, "rows of results/events_sur.csv")
+    define("B/unmet", float((a.unmet_rth > 0).sum()), 0, "runs with unmet cooling, all three files")
+    define("B/negCost", float((a.extra_cost_aed < 0).sum()), 0, "runs with negative extra cost, all three files")
+    cases = mp[["weather", "first_day", "event_days"]].drop_duplicates()
+    for w in ("tmy", "heat"):
+        for n in (1, 3):
+            define(f"B/cases/{w}/{n}", float(((cases.weather == w) & (cases.event_days == n)).sum()), 0,
+                   "distinct cases in results/mpc_events.csv")
+    cols = [("RB-E", 0.0, 0.0, "rule"), ("MPC", 0.0, 0.0, "mpc0"), ("MPC", 0.1, 1000.0, "mpc10"),
+            ("SUR", 0.1, 1000.0, "sur10"), ("MPC", 0.2, 1000.0, "mpc20"), ("SUR", 0.2, 1000.0, "sur20")]
+    body = []
+    labels = {("tmy", 1): "Ordinary, 1 day", ("tmy", 3): "Ordinary, 3 days", ("heat", 1): "Heat wave, 1 day",
+              ("heat", 3): "Heat wave, 3 days"}
+    for (w, n), label in labels.items():
+        for notice in (24, 6):
+            cells = [label if notice == 24 else "", f"{notice}\\,h"]
+            for ctl, sigma, margin, key in cols:
+                x = a[(a.controller == ctl) & (a.sigma == sigma) & (a.margin_kw == margin) & (a.weather == w)
+                      & (a.event_days == n) & (a.notice_h == notice)]
+                ok, cost = 100 * x.ok.mean(), x.extra_cost_aed.mean()
+                define(f"B/{key}/{w}/{n}/{notice}/ok", ok, 0, "share of cases with no missed hour")
+                define(f"B/{key}/{w}/{n}/{notice}/cost", cost, 0, "mean extra cost, AED, credited")
+                define(f"B/{key}/{w}/{n}/{notice}/rebound", x.rebound_kw.mean(), 0,
+                       "mean of the largest kW above the no-tank plant after the last event")
+                define(f"B/{key}/{w}/{n}/{notice}/short", x.shortfall_kwh.mean(), 0, "mean shortfall, kWh per case")
+                cells.append(f"{fmt(ok, 0)} / {fmt(cost, 0)}")
+            body.append(" & ".join(cells) + " \\\\")
+    head = ("Case & Warning & \\cRBE & \\MPC{} 0\\,\\% & \\MPC{} 10\\,\\% & \\cSUR{} 10\\,\\% & \\MPC{} 20\\,\\% & "
+            "\\cSUR{} 20\\,\\%")
+    write_table("tab05-events", "Demand-response events: share of cases with no \\mMissed{} (\\%) / mean "
+                "\\mExtraCost{} per case (AED). Cut \\res{set/cutMW}\\,MW below the no-tank plant over "
+                "\\winText{}. \\cRBE{} and \\MPC{} with an exact forecast at 0 margin; \\MPC{} and \\cSUR{} with "
+                "forecast error at a 1\\,000\\,kW margin.", "tab:events", "llrrrrrr", head, body, wide=True)
+    h6 = a[(a.weather == "heat") & (a.notice_h == 6)]
+    for n in (1, 3):
+        g = h6[h6.event_days == n].groupby(["controller", "sigma", "margin_kw"]).ok.mean()
+        define(f"B/heat6/max/{n}", 100 * g.max(), 0, "best share with no miss, heat, 6 h, any controller/error/margin")
+    ratios = []
+    for w in ("tmy", "heat"):
+        for n in (1, 3):
+            r = a[(a.controller == "RB-E") & (a.margin_kw == 0) & (a.weather == w) & (a.event_days == n) & (a.notice_h == 24)]
+            m0 = a[(a.controller == "MPC") & (a.sigma == 0) & (a.margin_kw == 0) & (a.weather == w)
+                   & (a.event_days == n) & (a.notice_h == 24)]
+            ratios.append(r.extra_cost_aed.mean() / m0.extra_cost_aed.mean())
+    define("B/ruleOverMpc0/min", min(ratios), 1, "RB-E / exact-forecast MPC mean extra cost, 24 h cases")
+    define("B/ruleOverMpc0/max", max(ratios), 1, "RB-E / exact-forecast MPC mean extra cost, 24 h cases")
+    # ex-post smallest working margin is used by the fitted tree; record the MPC margin effect
+    for sigma in (0.1, 0.2):
+        for margin in (0.0, 1000.0, 2000.0):
+            x = mp[(mp.weather == "tmy") & (mp.notice_h == 24) & (mp.event_days == 1) & (mp.sigma == sigma)
+                   & (mp.margin_kw == margin)]
+            define(f"B/mpcMargin/{SIGMA_KEYS[sigma]}/{int(margin)}", 100 * (x.violation_hours == 0).mean(), 0,
+                   "results/mpc_events.csv, ordinary 1-day, 24 h")
+
+
+# ---------------------------------------------------------------- sensitivity
+SENS = [("Base case", None), ("Chiller kW/RT $-$15\\,\\%", "chillers.rated_kw_per_rt_0.476"),
+        ("Chiller kW/RT +15\\,\\%", "chillers.rated_kw_per_rt_0.644"),
+        ("Auxiliary kW/RT $-$15\\,\\%", "auxiliaries.kw_per_rt_0.1275"),
+        ("Auxiliary kW/RT +15\\,\\%", "auxiliaries.kw_per_rt_0.1725"),
+        ("Tank 7\\,500\\,\\RTh", "tank.capacity_rth_7500"), ("Tank 22\\,500\\,\\RTh", "tank.capacity_rth_22500"),
+        ("Design peak 9\\,350\\,RT", "load.peak_rt_9350"), ("Design peak 11\\,550\\,RT", "load.peak_rt_11550"),
+        ("Round trip 0.80", "tank.round_trip_efficiency_0.8"), ("Round trip 0.70", "tank.round_trip_efficiency_0.7"),
+        ("Loss 0.04\\,\\%/h", "tank.loss_per_hour_0.0004"), ("Loss 0.16\\,\\%/h", "tank.loss_per_hour_0.0016"),
+        ("Window 16:00--20:00", "window_16-20"), ("Window 20:00--24:00", "window_20-24"),
+        ("Window 18:00--20:00", "window_18-20"), ("Window 17:00--23:00", "window_17-23"),
+        ("\\tToU{} ratio 1.2", "tou_1.2"), ("\\tToU{} ratio 2.0", "tou_2.0")]
+
+
+def sensitivity() -> None:
+    section("sensitivity: results/sensitivity_*.csv; base case from results/comparison.csv")
+    base = tmy("comparison")
+    body = []
+    for label, variant in SENS:
+        if variant is None:
+            d = base[base.tariff.isin(["tou_1.3", f"grid_peak|{LOW}"]) & (
+                (base.controller.isin(["PF", "RB-TS"])) | ((base.controller == "MPC") & (base.sigma == 0.1)))]
+        else:
+            d = tmy(f"sensitivity_{variant}")
+        cells = [label]
+        for tariff in (["tou_1.3", f"grid_peak|{LOW}"] if not (variant or "").startswith("tou_") else
+                       [variant, None]):
+            for ctl in ("PF", "MPC", "RB-TS"):
+                if tariff is None:
+                    cells.append("")
+                    continue
+                v = d[(d.tariff == tariff) & (d.controller == ctl)].saving_pct.mean()
+                key = f"S/{variant or 'base'}/{TARIFF_KEYS.get(tariff, tariff)}/{ctl}"
+                define(key, v, 2, f"results/sensitivity_{variant}.csv" if variant else "results/comparison.csv")
+                cells.append(fmt(v, 2))
+        body.append(" & ".join(cells) + " \\\\")
+    eff = [v for _, v in SENS if v and v.startswith(("chillers", "auxiliaries"))]
+    deltas = []
+    for v in eff:
+        d = tmy(f"sensitivity_{v}")
+        for tariff in ("tou_1.3", f"grid_peak|{LOW}"):
+            for ctl in ("PF", "MPC", "RB-TS"):
+                b = base[(base.tariff == tariff) & (base.controller == ctl) & ((base.sigma == 0.1) | (ctl != "MPC"))]
+                deltas.append(abs(d[(d.tariff == tariff) & (d.controller == ctl)].saving_pct.mean() - b.saving_pct.mean()))
+    define("S/effMaxDelta", max(deltas), 2, "largest change of a mean saving under chiller/auxiliary +-15 %, points")
+    gaps = []
+    for r in ("1.1", "1.3", "1.5"):
+        x = base[base.tariff == f"tou_{r}"]
+        gaps.append(x[x.controller == "PF"].saving_pct.mean() - x[(x.controller == "MPC") & (x.sigma == 0.1)].saving_pct.mean())
+    for v in ("tou_1.2", "tou_2.0"):
+        x = tmy(f"sensitivity_{v}")
+        gaps.append(x[x.controller == "PF"].saving_pct.mean() - x[x.controller == "MPC"].saving_pct.mean())
+    define("S/touMaxGap", max(gaps), 2, "largest PF - MPC(10 %) gap over ToU ratios 1.1-2.0, points")
+    head = ("\\multirow{2}{*}{Variant} & \\multicolumn{3}{c}{\\tToU} & \\multicolumn{3}{c}{\\tGridL} \\\\\n"
+            " & \\cPF & \\MPC & \\cRBTS & \\cPF & \\MPC & \\cRBTS")
+    write_table("tab06-sensitivity", "One factor at a time: mean \\mSaving{} (\\%) over the \\nWeeks{} \\TMY "
+                "weeks; \\MPC{} at 10\\,\\% forecast error (mean of \\res{set/seeds} seeds). For the \\tToU{} ratio "
+                "rows the left block is the tariff named in the row.", "tab:sensitivity", "lrrrrrr", head, body)
+
+
+# ---------------------------------------------------------------- complexity and regime tree
+def complexity() -> None:
+    section("complexity: runtimes from results/comparison*.csv (ToU 1.3, TMY)")
+    rows = pd.concat([tmy("comparison"), tmy("comparison_smpc"), tmy("comparison_sur")])
+    d = rows[rows.tariff == "tou_1.3"]
+    hours = 24 * (SC["weeks"]["warmup_days"] + 7)
+    pf = d[d.controller == "PF"].saving_pct.mean()
+    spec = [("PF", 0.0, "load, weather, prices (whole period, exact)", "MIP gap, time limit"),
+            ("MPC", 0.1, "load forecast (48\\,h), weather, prices, metered peak", "horizon, MIP gap, time limit"),
+            ("SMPC", 0.1, "as \\MPC{} plus error spread ($\\sigma$, $\\rho$)", "as \\MPC{}, number of paths"),
+            ("SUR", 0.1, "as \\MPC{}; offline: \\MPC{} training runs", "tree settings (defaults), training set"),
+            ("RB-T", 0.0, "clock", "charge hours, window, rate"),
+            ("RB-TS", 0.0, "clock, stored cooling, load", "as \\cRBT{}, production ceiling, floor"),
+            ("RB-L", 0.0, "load", "set point, rate"),
+            ("RB-P", 0.0, "price", "two price levels, rate")]
+    body = []
+    for ctl, sigma, inputs, tuned in spec:
+        x = d[(d.controller == ctl) & (d.sigma == sigma)]
+        per = x.seconds.mean() / (1 if ctl == "PF" else hours)
+        key = ctl.replace("-", "")
+        sec = f"{x.seconds.mean():.1f} per run" if ctl == "PF" else (
+            f"{per:.3f}" if per >= 0.001 else "$<$0.001")
+        define(f"K/{key}/sec", sec, source="results/comparison*.csv seconds / hourly decisions (PF: per run)")
+        sh = 100 * x.saving_pct.mean() / pf
+        define(f"K/{key}/share", sh, 0, "mean saving / PF saving, ToU 1.3")
+        body.append(f"\\c{key} & {inputs} & {tuned} & {sec} & {fmt(sh, 0)} \\\\")
+    body.append("\\cRBE & clock, warning, measured load, cap & rate, margin & $<$0.001 & -- \\\\")
+    write_table("tab02-controllers", "Controllers: what each needs, what is tuned, computing time per hourly "
+                "decision (s; \\cPF: one solve per 9-day run) and share of the \\cPF{} \\mSaving{} under "
+                "\\tToU{} (\\%; \\MPC, \\cSMPC, \\cSUR{} at 10\\,\\% error). \\cRBE{} acts on events only "
+                "(Table~\\ref{tab:events}).", "tab:controllers", "lp{0.27\\textwidth}p{0.24\\textwidth}rr",
+                "Controller & Inputs & Tuned settings & Time (s) & Share (\\%)", body, wide=True)
+    section("regime tree: results/regime_tree.txt")
+    text = (RES / "regime_tree.txt").read_text()
+    for block, key in (("tariffs", "tariffs"), ("sensitivity", "sens"), ("events", "events")):
+        line = next(l for l in text.splitlines() if l.startswith(f"== {block}"))
+        acc = float(line.split("accuracy ")[1].split(",")[0])
+        maj = float(line.split("majority label ")[1])
+        define(f"T/{key}/acc", 100 * acc, 0, "results/regime_tree.txt")
+        define(f"T/{key}/maj", 100 * maj, 0, "results/regime_tree.txt")
+    from regime_tree import event_rows, sensitivity_rows, tariff_rows  # same labels as the trees
+
+    sr = sensitivity_rows()
+    for eta in (0.8, 0.7):
+        x = sr[(sr.round_trip == eta) & (sr.tariff == "tou_1.3")].label
+        define(f"T/sens/tou/eta{int(eta * 10)}/mpc", 100 * (x == "MPC").mean(), 0, "regime_tree.sensitivity_rows, ToU 1.3")
+    ev = event_rows().label.value_counts(normalize=True)
+    for lab in ("SUR", "MPC", "RB-E", "none"):
+        define(f"T/events/share/{lab.replace('-', '')}", 100 * ev.get(lab, 0.0), 0, "regime_tree.event_rows labels")
+    t_all = tariff_rows()
+    b = t_all[(t_all.grid_peak_charge == 1) & (t_all.own_peak_charge == 1) & (t_all.window_h == 4)]
+    for sigma in (0.1, 0.2):
+        define(f"T/both/{SIGMA_KEYS[sigma]}/smpc", 100 * (b[b.forecast_error == sigma].label == "SMPC").mean(), 0,
+               "regime_tree.tariff_rows, both charges")
+
+    t = tariff_rows()
+    g = t[(t.grid_peak_charge == 1) & (t.window_h == 4) & (t.own_peak_charge == 0)]
+    for sigma in (0.05, 0.1, 0.2):
+        x = g[g.forecast_error == sigma].label
+        define(f"T/grid/{SIGMA_KEYS[sigma]}/smpc", 100 * (x == "SMPC").mean(), 0, "regime_tree.tariff_rows")
+        define(f"T/grid/{SIGMA_KEYS[sigma]}/rules", 100 * x.str.startswith("RB").mean(), 0, "regime_tree.tariff_rows")
+
+
+# ---------------------------------------------------------------- output
+def write_table(name: str, caption: str, label: str, cols: str, head: str, body: list[str], wide: bool = False) -> None:
+    env = "table*" if wide else "table"
+    size = "\\scriptsize\\setlength{\\tabcolsep}{2.5pt}" if wide else "\\scriptsize\\setlength{\\tabcolsep}{2pt}"
+    out = [f"% Generated by scripts/paper_numbers.py from results/; do not edit by hand.",
+           f"\\begin{{{env}}}[t]", f"\\caption{{{caption}}}", f"\\label{{{label}}}", "\\centering" + size,
+           f"\\begin{{tabular}}{{{cols}}}", "\\hline", head + " \\\\", "\\hline", *body, "\\hline",
+           "\\end{tabular}", f"\\end{{{env}}}", ""]
+    (PAPER / "tables").mkdir(exist_ok=True)
+    (PAPER / "tables" / f"{name}.tex").write_text("\n".join(out))
+
+
+def main() -> None:
+    import sys
+
+    sys.path.insert(0, str(ROOT / "scripts"))
+    setup_numbers()
+    experiment_a()
+    means = comparison()
+    comparison_table(means)
+    measures_table()
+    events()
+    sensitivity()
+    complexity()
+    head = ["% Generated by scripts/paper_numbers.py from results/ and configs/; do not edit by hand.",
+            "% \\res{key} prints a number; an unknown key stops the build.",
+            "\\makeatletter",
+            "\\newcommand{\\defres}[2]{\\expandafter\\def\\csname res@#1\\endcsname{#2}}",
+            "\\newcommand{\\res}[1]{\\ifcsname res@#1\\endcsname\\csname res@#1\\endcsname"
+            "\\else\\errmessage{No result #1 in numbers.tex}\\fi}",
+            "\\makeatother"]
+    (PAPER / "paper-notes").mkdir(exist_ok=True)
+    (PAPER / "paper-notes" / "numbers.tex").write_text("\n".join(head + lines) + "\n")
+    print(f"{len([l for l in lines if l.startswith(chr(92))])} numbers")
+
+
+if __name__ == "__main__":
+    main()
