@@ -6,8 +6,8 @@ Three trees, each on the runs that share one set of candidate controllers:
 - tariffs: experiment C (TMY weeks, both windows) with scenario MPC and the surrogate; label = the controller with
   the largest saving among MPC, SMPC, SUR, the four rules and an idle tank (saving 0);
 - sensitivity: one factor at a time; label among MPC (10 % error), RB-TS and idle;
-- events: experiment B; label = the cheapest controller with no missed hour (RB-E at 0 margin, MPC or SUR at their
-  smallest margin with no miss), or "none".
+- events: experiment B; label = the cheapest controller with no missed hour (RB-E at 0 margin, MPC or SUR at the
+  margin chosen out of sample by scripts/event_margins.py), or "none".
 Prints each tree, its accuracy on held-out weeks (two folds, alternate weeks) and the label shares. Writes
 results/regime_tree.txt and each tree as TikZ (paper/figures/fig6b_<name>.tex), subtrees with one label merged.
 """
@@ -95,14 +95,17 @@ def sensitivity_rows() -> pd.DataFrame:
 
 
 def event_rows() -> pd.DataFrame:
-    e = pd.concat([pd.read_csv(RES / f) for f in ("mpc_events.csv", "events_sur.csv", "events_rule.csv")])
+    from event_margins import cross_validate, load_runs
+
     keys = ["weather", "first_day", "event_days", "notice_h"]
-    ok = e[e.violation_hours == 0]
-    # MPC and SUR: their smallest margin with no miss, per forecast run; the rule needs no margin
-    fc = ok[ok.controller != "RB-E"].sort_values("margin_kw").groupby(keys + ["controller", "sigma", "seed"]).head(1)
-    rule = ok[(ok.controller == "RB-E") & (ok.margin_kw == 0)]
+    e = load_runs()
+    # MPC and SUR at the margin chosen on the other fold (scripts/event_margins.py); the rule needs no margin
+    _, held = cross_validate(e)
+    ok = held[held.ok]
     runs = e[e.controller == "MPC"][keys + ["sigma", "seed"]].drop_duplicates()
-    cand = pd.concat([fc, runs.merge(rule.drop(columns=["sigma", "seed"]), on=keys)]).reset_index(drop=True)
+    rule = ok[ok.controller == "RB-E"]
+    cand = pd.concat([ok[ok.controller != "RB-E"], runs.merge(rule.drop(columns=["sigma", "seed"]), on=keys)])
+    cand = cand.reset_index(drop=True)
     cheapest = cand.loc[cand.groupby(keys + ["sigma", "seed"]).extra_cost_aed.idxmin()]
     rows = runs.merge(cheapest[keys + ["sigma", "seed", "controller"]], how="left").fillna({"controller": "none"})
     rows["heat_wave"] = (rows.weather == "heat").astype(float)

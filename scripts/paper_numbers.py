@@ -328,8 +328,40 @@ def events() -> None:
         for n in (1, 3):
             define(f"B/cases/{w}/{n}", float(((cases.weather == w) & (cases.event_days == n)).sum()), 0,
                    "distinct cases in results/mpc_events.csv")
-    cols = [("RB-E", 0.0, 0.0, "rule"), ("MPC", 0.0, 0.0, "mpc0"), ("MPC", 0.1, 1000.0, "mpc10"),
-            ("SUR", 0.1, 1000.0, "sur10"), ("MPC", 0.2, 1000.0, "mpc20"), ("SUR", 0.2, 1000.0, "sur20")]
+    # MPC and SUR with error: margin chosen out of sample (scripts/event_margins.py, target 95 % on the other fold)
+    from event_margins import TARGET, cross_validate, load_runs
+
+    choices, held = cross_validate(load_runs())
+    define("B/cvTarget", 100 * TARGET, 0, "scripts/event_margins.py")
+    for ctl in ("MPC", "SUR"):
+        for sigma in (0.1, 0.2):
+            for notice in (24, 6):
+                for n in (1, 3):
+                    c = choices[(choices.controller == ctl) & (choices.sigma == sigma) & (choices.notice_h == notice)
+                                & (choices.event_days == n)]
+                    key = f"B/cvMargin/{ctl}/{SIGMA_KEYS[sigma]}/{notice}/{n}"
+                    lo, hi = c.margin_kw.min() / 1000, c.margin_kw.max() / 1000
+                    define(key, f"{lo:g}" if lo == hi else f"{lo:g}--{hi:g}", source="results/event_margins.csv, MW, two folds")
+                    define(key + "/reached", "yes" if c.reached.all() else "no", source="target reached on both folds")
+    mbody = []
+    for ctl in ("MPC", "SUR"):
+        for sigma in (0.05, 0.1, 0.2):
+            cells = [f"\\c{ctl}" if sigma == 0.05 else "", f"{100 * sigma:g}\\,\\%"]
+            for notice in (24, 6):
+                for n in (1, 3):
+                    c = choices[(choices.controller == ctl) & (choices.sigma == sigma) & (choices.notice_h == notice)
+                                & (choices.event_days == n)]
+                    lo, hi = c.margin_kw.min() / 1000, c.margin_kw.max() / 1000
+                    cells.append((f"{lo:g}" if lo == hi else f"{lo:g}/{hi:g}") + ("" if c.reached.all() else "$^*$"))
+            mbody.append(" & ".join(cells) + " \\\\")
+    write_table("tab08-margins", "Planning margin (MW) chosen on one fold of weeks and used on the other: the smallest "
+                "tested margin (0, 0.5, 1, 1.5, 2\\,MW) with no \\mMissed in \\res{B/cvTarget}\\,\\% of the ordinary "
+                "cases of the training fold; two values: the two folds differ. $^*$: target not reached on at least one "
+                "fold, largest margin used.", "tab:margins", "llrrrr",
+                "& & \\multicolumn{2}{c}{24\\,h warning} & \\multicolumn{2}{c}{6\\,h warning} \\\\\n"
+                "Controller & Error & 1 day & 3 days & 1 day & 3 days", mbody)
+    cols = [("RB-E", 0.0, 0.0, "rule"), ("MPC", 0.0, 0.0, "mpc0"), ("MPC", 0.1, None, "mpc10"),
+            ("SUR", 0.1, None, "sur10"), ("MPC", 0.2, None, "mpc20"), ("SUR", 0.2, None, "sur20")]
     body = []
     labels = {("tmy", 1): "Ordinary, 1 day", ("tmy", 3): "Ordinary, 3 days", ("heat", 1): "Heat wave, 1 day",
               ("heat", 3): "Heat wave, 3 days"}
@@ -337,8 +369,9 @@ def events() -> None:
         for notice in (24, 6):
             cells = [label if notice == 24 else "", f"{notice}\\,h"]
             for ctl, sigma, margin, key in cols:
-                x = a[(a.controller == ctl) & (a.sigma == sigma) & (a.margin_kw == margin) & (a.weather == w)
-                      & (a.event_days == n) & (a.notice_h == notice)]
+                src = held if margin is None else a[a.margin_kw == margin]
+                x = src[(src.controller == ctl) & (src.sigma == sigma) & (src.weather == w)
+                        & (src.event_days == n) & (src.notice_h == notice)]
                 ok, cost = 100 * x.ok.mean(), x.extra_cost_aed.mean()
                 define(f"B/{key}/{w}/{n}/{notice}/ok", ok, 0, "share of cases with no missed hour")
                 define(f"B/{key}/{w}/{n}/{notice}/cost", cost, 0, "mean extra cost, AED, credited")
@@ -352,7 +385,8 @@ def events() -> None:
     write_table("tab05-events", "Demand-response events: share of cases with no \\mMissed{} (\\%) / mean "
                 "\\mExtraCost{} per case (AED). Cut \\res{set/cutMW}\\,MW below the no-tank plant over "
                 "\\winText{}. \\cRBE{} and \\MPC{} with an exact forecast at 0 margin; \\MPC{} and \\cSUR{} with "
-                "forecast error at a 1\\,000\\,kW margin.", "tab:events", "llrrrrrr", head, body, wide=True)
+                "forecast error at the margin chosen on the other fold of weeks (smallest margin with no missed hour in "
+                "\\res{B/cvTarget}\\,\\% of the ordinary cases; Table~\\ref{tab:margins}); heat cases never used for the choice.", "tab:events", "llrrrrrr", head, body, wide=True)
     h6 = a[(a.weather == "heat") & (a.notice_h == 6)]
     for n in (1, 3):
         g = h6[h6.event_days == n].groupby(["controller", "sigma", "margin_kw"]).ok.mean()
