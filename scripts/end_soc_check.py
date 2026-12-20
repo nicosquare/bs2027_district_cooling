@@ -10,18 +10,25 @@ Two credit rates per run, in AED per RT-h left:
 
 Writes ``results/end_soc_check.csv``; nothing else is changed. No solver is used.
 
+``--solved`` re-solves every MPC and scenario-MPC run instead (experiment C, 12-18 window, sensitivity
+variants; about 300 solver-hours) and appends each row to ``results/end_soc_solved.csv`` as it finishes, so a
+relaunch resumes. The same check against the stored saving runs at the end.
+
     uv run python scripts/end_soc_check.py --workers 8      # on the compute node
+    uv run python scripts/end_soc_check.py --solved --workers 4      # detached, at most 4 solves at once
 """
 
 from __future__ import annotations
 
 import argparse
+import csv
 from multiprocessing import Pool
 
 import pandas as pd
 
 import controller_comparison as cc
-from controller_comparison import RULES, ROOT, jobs_for, parse_variant, sensitivity_jobs, set_overrides, surrogate_jobs
+from controller_comparison import (RULES, ROOT, jobs_for, parse_variant, scenario_jobs, sensitivity_jobs, set_overrides,
+                                   surrogate_jobs)
 from credit import cap_rate
 from mpc_events import year_arrays
 
@@ -47,38 +54,76 @@ def check(task):
             "rate_cap_aed_per_rth": round(cap, 4)}
 
 
-def groups(cfg, sc) -> list[tuple[str, tuple, list]]:
-    """(source, plant overrides, tasks): experiment C files, then every sensitivity variant (RB-TS only)."""
+def groups(cfg, sc, solved: bool = False) -> list[tuple[str, tuple, list]]:
+    """(source, plant overrides, tasks): experiment C files, then every sensitivity variant.
+
+    Rule and surrogate runs by default; MPC and scenario-MPC runs with ``solved`` (scenario MPC last, the slowest)."""
 
     main_window = tuple(cfg["incentive"]["peak_window_h"])
+    keep = ["MPC"] if solved else RULES + ["SUR"]
+    sources = {"comparison": None, "comparison_window_12_18": (12, 18)} if solved else SOURCES
     out = []
-    for source, window in SOURCES.items():
+    for source, window in sources.items():
         window = window or main_window
         jobs = surrogate_jobs(cfg, sc, window) if source == "comparison_sur" else jobs_for(cfg, sc, window)
-        out.append((source, (), [(source, j) for j in jobs if j[3] in RULES + ["SUR"]]))
+        out.append((source, (), [(source, j) for j in jobs if j[3] in keep]))
     for variant in sc["sensitivity"]["variants"]:
         source = "sensitivity_" + variant.replace("=", "_")
         overrides, win, tou = parse_variant(variant, cfg)
         jobs = sensitivity_jobs(cfg, sc, win or main_window, tou)
-        out.append((source, overrides, [(source, j) for j in jobs if j[3] in RULES]))
+        out.append((source, overrides, [(source, j) for j in jobs if j[3] in keep]))
+    if solved:
+        out.append(("comparison_smpc", (), [("comparison_smpc", j) for j in scenario_jobs(cfg, sc, main_window)]))
     return out
+
+
+def verify(part: pd.DataFrame, source: str) -> None:
+    """Each rerun must reproduce the stored saving, or the credit is applied to the wrong run."""
+
+    stored = pd.read_csv(ROOT / "results" / f"{source}.csv")
+    m = part.merge(stored[cc.KEY + ["saving_pct"]], on=cc.KEY, suffixes=("", "_stored"))
+    worst = float((m.saving_pct - m.saving_pct_stored).abs().max())
+    print(f"{source}: {len(part)} runs, largest saving difference vs stored {worst:.4f} points", flush=True)
+    assert len(m) == len(part) and worst < 1e-3, source
+
+
+def solved(cfg, sc, workers: int) -> None:
+    path = ROOT / "results" / "end_soc_solved.csv"
+    done = pd.read_csv(path) if path.exists() else pd.DataFrame(columns=["source"] + cc.KEY)
+    for source, overrides, tasks in groups(cfg, sc, solved=True):
+        todo = cc.pending([j for _, j in tasks], done[done.source == source])
+        print(f"{source}: {len(tasks)} runs, {len(tasks) - len(todo)} already done", flush=True)
+        if todo:
+            with Pool(workers, initializer=set_overrides, initargs=(overrides,), maxtasksperchild=20) as pool, \
+                    path.open("a", newline="") as f:
+                writer = None
+                for i, row in enumerate(pool.imap_unordered(check, [(source, j) for j in todo], chunksize=1), 1):
+                    if writer is None:
+                        writer = csv.DictWriter(f, fieldnames=list(row))
+                        if f.tell() == 0:
+                            writer.writeheader()
+                    writer.writerow(row)
+                    f.flush()
+                    if i % 50 == 0 or i == len(todo):
+                        print(f"  {i}/{len(todo)}", flush=True)
+        done = pd.read_csv(path)
+        verify(done[done.source == source], source)
 
 
 def main() -> None:
     p = argparse.ArgumentParser()
     p.add_argument("--workers", type=int, default=8)
+    p.add_argument("--solved", action="store_true", help="re-solve MPC and scenario MPC (results/end_soc_solved.csv)")
     args = p.parse_args()
     cfg, sc = year_arrays("tmy")[:2]
+    if args.solved:
+        solved(cfg, sc, args.workers)
+        return
     parts = []
     for source, overrides, todo in groups(cfg, sc):
         with Pool(args.workers, initializer=set_overrides, initargs=(overrides,), maxtasksperchild=20) as pool:
             part = pd.DataFrame(pool.map(check, todo, chunksize=4))
-        # each replay must reproduce the stored saving, or the credit is applied to the wrong run
-        stored = pd.read_csv(ROOT / "results" / f"{source}.csv")
-        m = part.merge(stored[cc.KEY + ["saving_pct"]], on=cc.KEY, suffixes=("", "_stored"))
-        worst = float((m.saving_pct - m.saving_pct_stored).abs().max())
-        print(f"{source}: {len(part)} replays, largest saving difference vs stored {worst:.4f} points", flush=True)
-        assert len(m) == len(part) and worst < 1e-3, source
+        verify(part, source)
         parts.append(part)
     out = pd.concat(parts)
     for r in ("avg", "cap"):
