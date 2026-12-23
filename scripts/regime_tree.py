@@ -21,7 +21,7 @@ import numpy as np
 import pandas as pd
 from sklearn.tree import DecisionTreeClassifier, export_text
 
-from credit import comparison  # rule and surrogate runs credited for the cooling left at the end
+from credit import comparison  # runs credited for the cooling left at the end
 
 ROOT = Path(__file__).resolve().parents[1]
 RES = ROOT / "results"

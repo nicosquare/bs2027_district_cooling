@@ -7,8 +7,8 @@ least this much, so no controller gains by ending fuller, and an empty end stays
 forecast.
 
 - Experiment C: the end level of rule and surrogate runs comes from ``results/end_soc_check.csv``
-  (``scripts/end_soc_check.py`` replays them). PF, MPC and SMPC get no credit; their end level is
-  measured on a sample (``scripts/mpc_end_soc.py``) and reported as a bound.
+  (``scripts/end_soc_check.py`` replays them), that of MPC and SMPC runs from ``results/end_soc_solved.csv``
+  (``end_soc_check.py --solved`` re-solves them). PF gets no credit: an empty end is optimal for it.
 - Experiment B: every run stores its end level; the credit is recomputed here at the capped rate.
 
 RB-TS and RB-L rows are replaced by runs with their setting chosen out of sample
@@ -25,7 +25,7 @@ import pandas as pd
 
 RES = Path(__file__).resolve().parents[1] / "results"
 KEY = ["weather", "week_start", "tariff", "controller", "sigma", "seed"]
-CREDITED = ("RB-", "SUR")
+CREDITED = ("RB-", "SUR", "MPC", "SMPC")
 
 
 def cap_rate(cfg, factor: np.ndarray) -> float:
@@ -38,17 +38,17 @@ def cap_rate(cfg, factor: np.ndarray) -> float:
 
 
 def comparison(name: str) -> pd.DataFrame:
-    """``results/<name>.csv`` (experiment C or sensitivity) with rule and surrogate runs credited.
+    """``results/<name>.csv`` (experiment C or sensitivity) with every run but PF credited.
 
     Adds ``saving_raw_pct`` and ``credit_aed``; ``saving_pct`` and ``cost_aed`` include the credit."""
 
     d = pd.read_csv(RES / f"{name}.csv")
-    e = pd.read_csv(RES / "end_soc_check.csv")
+    e = pd.concat([pd.read_csv(RES / f) for f in ("end_soc_check.csv", "end_soc_solved.csv")])
     e = e[e.source == name][KEY + ["end_soc_rth", "rate_cap_aed_per_rth"]]
     d = d.merge(e, on=KEY, how="left", validate="one_to_one")
     credited = d.controller.str.startswith(CREDITED)
     missing = credited & d.end_soc_rth.isna()
-    assert not missing.any(), f"{name}: {missing.sum()} rule/surrogate runs without an end level"
+    assert not missing.any(), f"{name}: {missing.sum()} credited runs without an end level"
     d["credit_aed"] = (d.end_soc_rth * d.rate_cap_aed_per_rth).where(credited, 0.0)
     d["saving_raw_pct"] = d.saving_pct
     d["saving_pct"] = d.saving_pct + 100 * d.credit_aed / d.base_cost_aed

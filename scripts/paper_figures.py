@@ -81,7 +81,7 @@ def save(fig, name):
 
 
 def tmy(name):
-    from credit import comparison  # rule and surrogate runs credited for the cooling left at the end
+    from credit import comparison  # runs credited for the cooling left at the end
 
     d = comparison(name)
     return d[d.weather == "tmy"]

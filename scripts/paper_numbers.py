@@ -45,7 +45,7 @@ def section(title: str) -> None:
 
 
 def tmy(name: str) -> pd.DataFrame:
-    from credit import comparison  # rule and surrogate runs credited for the cooling left at the end
+    from credit import comparison  # runs credited for the cooling left at the end
 
     d = comparison(name)
     return d[d.weather == "tmy"]
@@ -565,6 +565,17 @@ def end_credit() -> None:
                "mean RT-h left at the end, experiment C, TMY")
     gain = c.saving_cap_pct - c.saving_pct
     define("X/ruleGainMax", gain.groupby([c.tariff, c.controller]).mean().max(), 2, "largest mean saving added, points")
+    s = pd.read_csv(RES / "end_soc_solved.csv")
+    s = s[s.source.isin(["comparison", "comparison_smpc"]) & (s.weather == "tmy")]
+    charge = s.tariff.str.split("|").str[0]
+    mpc = s[s.controller == "MPC"]
+    for name, t in (("own", "own_peak"), ("both", "both")):
+        define(f"X/endSoc/MPC/{name}", mpc[charge[mpc.index] == t].end_soc_rth.mean().round(-2), 0, "MPC mean RT-h left, TMY, all errors")
+    energy = mpc[charge[mpc.index].isin(["flat", "tou_1.1", "tou_1.3", "tou_1.5"])]
+    define("X/endSoc/MPC/energy", energy.groupby("tariff").end_soc_rth.mean().max().round(-1), 0, "MPC largest mean RT-h left, flat/ToU")
+    pts = 100 * s.end_soc_rth * s.rate_cap_aed_per_rth / s.base_cost_aed
+    define("X/predGainMax", pts.groupby([s.tariff, s.controller, s.sigma]).mean().max(), 2,
+           "MPC/SMPC: largest mean saving added, points")
     b = pd.concat([events(f) for f in ("mpc_events", "events_sur", "events_rule")])
     for ctl in ("MPC", "SUR", "RB-E"):
         x = b[(b.controller == ctl) & (b.weather == "tmy")]
