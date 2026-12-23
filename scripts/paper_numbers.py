@@ -196,6 +196,13 @@ def comparison() -> dict:
                                (f"grid_peak|{LOW}", "SUR", 0.1), (f"grid_peak|{LOW}", "SUR", 0.0)]:
         define(f"C/share/{TARIFF_KEYS[tariff]}/{ctl}/{SIGMA_KEYS[sigma]}", share(tariff, ctl, sigma), 0,
                "mean saving / PF mean saving, percent")
+    rules = [c for c in m.index.get_level_values("controller").unique() if c.startswith("RB-")]
+    best_rule = lambda tariff: max(m[(tariff, r, 0.0)] for r in rules if (tariff, r, 0.0) in m)  # noqa: E731
+    define("C/share/tou13/bestRule/0", 100 * best_rule("tou_1.3") / pf["tou_1.3"], 0, "best rule's mean saving / PF, percent")
+    for rate in (HIGH, LOW):
+        t = f"both|{rate}"
+        define(f"C/ratio/{TARIFF_KEYS[t]}/SMPC/10", m[(t, "SMPC", 0.1)] / best_rule(t), 1,
+               "scenario MPC at 10 % error / best rule, mean saving")
     # weeks in which MPC loses money under the own-peak charge
     own = base[(base.tariff == f"own_peak|{HIGH}") & (base.controller == "MPC")]
     for sigma in (0.05, 0.2):
@@ -368,7 +375,7 @@ def events() -> None:
                 "Controller & Error & 1 day & 3 days & 1 day & 3 days", mbody)
     cols = [("RB-E", 0.0, 0.0, "rule"), ("MPC", 0.0, 0.0, "mpc0"), ("MPC", 0.1, None, "mpc10"),
             ("SUR", 0.1, None, "sur10"), ("MPC", 0.2, None, "mpc20"), ("SUR", 0.2, None, "sur20")]
-    body = []
+    body, costs = [], {}
     labels = {("tmy", 1): "Ordinary, 1 day", ("tmy", 3): "Ordinary, 3 days", ("heat", 1): "Heat wave, 1 day",
               ("heat", 3): "Heat wave, 3 days"}
     for (w, n), label in labels.items():
@@ -379,6 +386,7 @@ def events() -> None:
                 x = src[(src.controller == ctl) & (src.sigma == sigma) & (src.weather == w)
                         & (src.event_days == n) & (src.notice_h == notice)]
                 ok, cost = 100 * x.ok.mean(), x.extra_cost_aed.mean()
+                costs[(key, w, n, notice)] = cost
                 define(f"B/{key}/{w}/{n}/{notice}/ok", ok, 0, "share of cases with no missed hour")
                 define(f"B/{key}/{w}/{n}/{notice}/cost", cost, 0, "mean extra cost, AED, credited")
                 define(f"B/{key}/{w}/{n}/{notice}/rebound", x.rebound_kw.mean(), 0,
@@ -386,6 +394,10 @@ def events() -> None:
                 define(f"B/{key}/{w}/{n}/{notice}/short", x.shortfall_kwh.mean(), 0, "mean shortfall, kWh per case")
                 cells.append(f"{fmt(ok, 0)} / {fmt(cost, 0)}")
             body.append(" & ".join(cells) + " \\\\")
+    for key in ("mpc10", "sur10"):  # ordinary weeks, day-ahead: share of the rule's extra cost
+        r = [100 * costs[(key, "tmy", n, 24)] / costs[("rule", "tmy", n, 24)] for n in (1, 3)]
+        define(f"B/costShare/{key}/min", min(r), 0, "extra cost / RB-E extra cost, ordinary weeks, 24 h, percent")
+        define(f"B/costShare/{key}/max", max(r), 0, "extra cost / RB-E extra cost, ordinary weeks, 24 h, percent")
     head = ("Case & Warning & \\cRBE & \\MPC{} 0\\,\\% & \\MPC{} 10\\,\\% & \\cSUR{} 10\\,\\% & \\MPC{} 20\\,\\% & "
             "\\cSUR{} 20\\,\\%")
     write_table("tab05-events", "Demand-response events: share of cases with no \\mMissed{} (\\%) / mean "
