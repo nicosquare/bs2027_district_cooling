@@ -61,10 +61,11 @@ chw_supply_c = 3.9
 approach_k = 3.9
 
 [auxiliaries]
-# Pumps and cooling towers per RT produced: engineering estimate. Berbari (2016), DC PRO slide 21:
-# primary + secondary chilled-water pumps, condenser pump and tower fan sum to ~0.13-0.15 kW/ton at
-# design load (rising at part load), https://www.slideshare.net/slideshow/berbarigeorgepdf/258288572 . Slide 21 gives 0.13
-# (pumps and fans) or 0.18 (with 0.05 plant auxiliaries); the slide 13 tables give 0.06. Weak source (slides): PROVISIONAL.
+# Pumps and cooling towers per RT produced. Hajiah, Alghimlas and Maheshwari (2006), "Suitability of district
+# cooling for Kuwait", 10th Int. Symp. on District Heating and Cooling, sec. 3.1.5: seasonal 0.128 kW/RT for
+# production auxiliaries (primary chilled-water pumps, condenser pumps, tower fans) and 0.07 kW/RT for
+# distribution (secondary and tertiary pumps), https://lsta.lt/files/events/18_hajiah.pdf . 0.15 lies between
+# 0.128 and 0.198. Earlier source (Berbari 2016 slides, ~0.13-0.15 at design load) replaced 24 Dec 2026.
 kw_per_rt = 0.15
 # Fixed base: 0 until the annual check (spec decision 6) is reviewed.
 base_kw = 0.0
