@@ -60,6 +60,8 @@ def setup_numbers() -> None:
     define("plant/capRT", c["units"] * c["unit_capacity_rt"], 0, s)
     define("plant/kwrt", c["rated_kw_per_rt"], 2, s)
     define("plant/minplr", c["min_plr"], 2, s)
+    assert c["plr_points"][0] == c["min_plr"], "part-load curve must start at the minimum PLR"
+    define("plant/minplrRatio", c["power_fraction"][0] / c["min_plr"], 2, s + " power per RT at min PLR / full load")
     define("plant/aux", CFG["auxiliaries"]["kw_per_rt"], 2, s)
     define("plant/chw", CFG["temperatures"]["chw_supply_c"], 1, s)
     define("plant/approach", CFG["temperatures"]["approach_k"], 1, s)
