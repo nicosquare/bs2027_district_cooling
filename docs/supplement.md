@@ -9,6 +9,7 @@ PF and MPC solve the same mixed-integer linear program with HiGHS through Pyomo.
 
 - **PF:** relative gap 0.01 %, time limit 900 s per 9-day run.
   19 runs with a maximum-demand charge reached the limit; they stopped within 0.11 % of the solver's bound.
+- **MPC:** each hourly solve stops at a relative gap of 0.1 % or after 60 s.
 
 ## S2. Controllers
 
