@@ -27,11 +27,11 @@ ROOT = Path(__file__).resolve().parents[1]
 RES = ROOT / "results"
 DEPTH, LEAF = 4, 0.03  # shallow, every leaf holds at least 3 % of the rows
 FIGURES = ROOT / "paper" / "figures"
-NAMES = {"price_ratio": "price ratio", "own_peak_charge": "own-peak charge?", "grid_peak_charge": "grid-peak charge?",
-         "high_demand_rate": "high demand rate?", "forecast_error": "forecast error", "window_h": "window (h)",
-         "round_trip": "round trip", "tank_rth": "tank (RT\\,h)", "heat_wave": "heat wave?", "event_days": "event days",
-         "warning_h": "warning (h)"}
-LABELS = {"SMPC": "scenario MPC", "SUR": "surrogate", "idle": "idle tank", "none": "none reliable", "RB-E": "rule RB-E"}
+NAMES = {"price_ratio": "Price ratio", "own_peak_charge": "Max-demand charge?", "grid_peak_charge": "Grid-peak charge?",
+         "high_demand_rate": "High demand rate?", "forecast_error": "Forecast error", "window_h": "Window (h)",
+         "round_trip": "Round trip", "tank_rth": "Tank (RT\\,h)", "heat_wave": "Heat wave?", "event_days": "Event days",
+         "warning_h": "Warning (h)"}
+LABELS = {"SMPC": "Scenario MPC", "SUR": "Surrogate", "idle": "Idle tank", "none": "None reliable", "RB-E": "Rule RB-E"}
 
 
 def tariff_features(tariff: str) -> dict:
