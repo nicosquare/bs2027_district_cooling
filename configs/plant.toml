@@ -73,8 +73,8 @@ base_kw = 0.0
 [tank]
 # Capacity: spec decision 1 (15,000 RT-h), https://meinhardtgroup.com/portfolio-item/tabreed-district-cooling-plant/
 capacity_rth = 15000.0
-# Charge and discharge limits 3,000 RT = 25 % of installed 12,000 RT (5 h to empty): Berbari (2016)
-# slide 13, TES adds 3,125 ton to a 12,500-ton plant (25 %), https://www.slideshare.net/slideshow/berbarigeorgepdf/258288572 . Weak source: PROVISIONAL.
+# Charge and discharge limits 3,000 RT = 25 % of installed 12,000 RT, so a full tank (15,000 RT-h) empties
+# in 5 h, longer than the 4 h peak window. Own assumption, no published source; Berbari (2016) slides dropped 28 Dec 2026.
 max_charge_rt = 3000.0
 max_discharge_rt = 3000.0
 # Standing loss 0.08 %/h (~2 %/day), an upper bound: wall heat gain is "less than a couple percent
