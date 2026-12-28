@@ -5,6 +5,11 @@ Details behind the paper's Methods and Results. The tables and numbers here are 
 
 ## S1. Solver settings
 
+PF and MPC solve the same mixed-integer linear program with HiGHS through Pyomo.
+
+- **PF:** relative gap 0.01 %, time limit 900 s per 9-day run.
+  19 runs with a maximum-demand charge reached the limit; they stopped within 0.11 % of the solver's bound.
+
 ## S2. Controllers
 
 ## S3. Test cases and billing
