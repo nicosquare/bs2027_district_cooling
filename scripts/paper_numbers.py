@@ -496,14 +496,14 @@ def complexity() -> None:
     d = rows[rows.tariff == "tou_1.3"]
     hours = 24 * (SC["weeks"]["warmup_days"] + 7)
     pf = d[d.controller == "PF"].saving_pct.mean()
-    spec = [("PF", 0.0, "load, weather, prices (whole period, exact)", "MIP gap, time limit"),
-            ("MPC", 0.1, "load forecast (48\\,h), weather, prices, metered peak", "horizon, MIP gap, time limit"),
-            ("SMPC", 0.1, "as \\MPC{} plus error spread ($\\sigma$, $\\rho$)", "as \\MPC{}, number of paths"),
-            ("SUR", 0.1, "as \\MPC{}; offline: \\MPC{} training runs", "tree settings (defaults), training set"),
-            ("RB-T", 0.0, "clock", "charge hours, window, rate"),
-            ("RB-TS", 0.0, "clock, stored cooling, load", "as \\cRBT{}, production ceiling, floor"),
-            ("RB-L", 0.0, "load", "set point, rate"),
-            ("RB-P", 0.0, "price", "two price levels, rate")]
+    spec = [("PF", 0.0, "Load, weather, prices (whole period, exact)", "MIP gap, time limit"),
+            ("MPC", 0.1, "Load forecast (48\\,h), weather, prices, metered peak", "Horizon, MIP gap, time limit"),
+            ("SMPC", 0.1, "As \\MPC{} plus error spread ($\\sigma$, $\\rho$)", "As \\MPC{}, number of paths"),
+            ("SUR", 0.1, "As \\MPC{}; offline: \\MPC{} training runs", "Tree settings (defaults), training set"),
+            ("RB-T", 0.0, "Clock", "Charge hours, window, rate"),
+            ("RB-TS", 0.0, "Clock, stored cooling, load", "As \\cRBT{}, production ceiling, floor"),
+            ("RB-L", 0.0, "Load", "Set point, rate"),
+            ("RB-P", 0.0, "Price", "Two price levels, rate")]
     body = []
     for ctl, sigma, inputs, tuned in spec:
         x = d[(d.controller == ctl) & (d.sigma == sigma)]
@@ -515,7 +515,7 @@ def complexity() -> None:
         sh = 100 * x.saving_pct.mean() / pf
         define(f"K/{key}/share", sh, 0, "mean saving / PF saving, ToU 1.3")
         body.append(f"\\c{key} & {inputs} & {tuned} & {sec} & {fmt(sh, 0)} \\\\")
-    body.append("\\cRBE & clock, warning, measured load, cap & rate, margin & $<$0.001 & -- \\\\")
+    body.append("\\cRBE & Clock, warning, measured load, cap & Rate, margin & $<$0.001 & -- \\\\")
     write_table("tab02-controllers", "Controllers: what each needs, what is tuned, computing time per hourly "
                 "decision (s; \\cPF: one solve per 9-day run) and share of the \\cPF{} \\mSaving{} under "
                 "\\tToU{} (\\%; \\MPC, \\cSMPC, \\cSUR{} at 10\\,\\% error). \\cRBE{} acts on events only "
