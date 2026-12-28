@@ -13,6 +13,13 @@ PF and MPC solve the same mixed-integer linear program with HiGHS through Pyomo.
 
 ## S2. Controllers
 
+### Tree surrogate (SUR)
+
+- **Model:** scikit-learn `HistGradientBoostingRegressor` with default settings; one model per tariff and fold.
+- **Features (14):** hour of day, hours to the peak window, an in-window flag, the state of charge, the forecast load now and its maximum and mean over 4 h and 24 h, the price and its ratio to the 24 h maximum, the peak and the peak-window peak metered so far in the billing week, and the chiller weather factor. For events, three more: hours to the next announced event hour, an in-event flag and the cut.
+- **Folds:** the 17 weeks are split into two folds of alternate weeks; each week is controlled by the model that never saw it.
+- **Events:** the training set is the MPC runs of the TMY cases; the heat cases were never in it.
+
 ## S3. Test cases and billing
 
 ## S4. Full results
