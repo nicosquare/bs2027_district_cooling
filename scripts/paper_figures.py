@@ -81,7 +81,9 @@ def save(fig, name):
 
 
 def tmy(name):
-    d = pd.read_csv(RES / f"{name}.csv")
+    from credit import comparison  # runs credited for the cooling left at the end
+
+    d = comparison(name)
     return d[d.weather == "tmy"]
 
 
@@ -96,6 +98,10 @@ def fig1_net_load():
     ax.annotate("net of PV", (d.hour[12], d.net_mw_pv_3160[12] / 1000), xytext=(0, 5), textcoords="offset points",
                 color=INK, ha="right")
     ax.text(20, ax.get_ylim()[0] + 0.2, "peak\nwindow", ha="center", va="bottom", color=MUTED)
+    pk = d.net_mw_pv_3160.idxmax()  # the hour gas plants must cover; gross peaks earlier, partly served by PV
+    ax.plot(d.hour[pk], d.net_mw_pv_3160[pk] / 1000, "o", color=INK, markersize=3)
+    ax.annotate("net peak", (d.hour[pk], d.net_mw_pv_3160[pk] / 1000), xytext=(4, 2), textcoords="offset points",
+                color=INK, ha="left", va="bottom")
     ax.set(xlabel="hour of day (August)", ylabel="DEWA load (GW)", xlim=(0, 23), xticks=range(0, 24, 3))
     grid(ax)
     save(fig, "fig1_net_load")
@@ -189,7 +195,9 @@ def fig4_comparison():
 def fig5_events():
     """Share of event cases with no missed hour against the safety margin, by warning, weather and length."""
 
-    rows = pd.concat([pd.read_csv(RES / f) for f in ("mpc_events.csv", "events_sur.csv", "events_rule.csv")])
+    from credit import events
+
+    rows = pd.concat([events(f) for f in ("mpc_events", "events_sur", "events_rule")])
     sigma = 0.1
     fig, axes = plt.subplots(2, 4, figsize=(FULL, 3.0), sharex=True, sharey=True, constrained_layout=True)
     panels = [("tmy", 1, "ordinary, 1 day"), ("tmy", 3, "ordinary, 3 days"), ("heat", 1, "heat wave, 1 day"),

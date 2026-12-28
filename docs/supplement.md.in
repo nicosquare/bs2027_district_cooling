@@ -1,0 +1,23 @@
+# Supplement: Predictive operation of district cooling thermal storage
+
+Details behind the paper's Methods and Results. The tables and numbers here are generated from the same results as the paper (`scripts/paper_numbers.py`); edit `docs/supplement.md.in`, not this file.
+
+## S1. Solver settings
+
+## S2. Controllers
+
+## S3. Test cases and billing
+
+## S4. Full results
+
+### Tariff cases
+
+{{table:tab04-comparison}}
+
+### Demand-response events
+
+{{table:tab05-events}}
+
+### Sensitivity
+
+{{table:tab06-sensitivity}}

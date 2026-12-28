@@ -284,10 +284,10 @@ Values and their sources live in `configs/plant.toml`; results in
      ([Input Output Reference 26.2](https://bigladdersoftware.com/epx/docs/26-2/input-output-reference/group-condenser-equipment.html)),
      held constant.
    - Sourced 8 Dec (weakly, still PROVISIONAL where marked):
-     auxiliaries 0.15 kW/RT, ~0.13-0.15 at design load in
-     [Berbari 2016, slide 21](https://www.slideshare.net/slideshow/berbarigeorgepdf/258288572) (slides, PROVISIONAL); tank flow limits
-     3,000 RT = 25 % of chiller capacity, as in Berbari slide 13
-     (PROVISIONAL); tank loss lowered from 0.5 %/h to 0.08 %/h (~2 %/day):
+     auxiliaries 0.15 kW/RT, between the 0.128 (production) and 0.198 (with distribution pumps) kW/RT of
+     [Hajiah et al. 2006, sec. 3.1.5](https://lsta.lt/files/events/18_hajiah.pdf), a Kuwait district-cooling study; tank flow limits
+     3,000 RT = 25 % of chiller capacity, own assumption: a full tank empties in 5 h, longer than the
+     4 h peak window (Berbari slide 13 dropped 28 Dec 2026, no published source); tank loss lowered from 0.5 %/h to 0.08 %/h (~2 %/day):
      wall gains are "less than a couple percent of the tank capacity"
      ([Homan et al. 1996](https://doi.org/10.1080/10789669.1996.10391341));
      indoor 24 C / 50 % from Dubai Municipality Green Building
