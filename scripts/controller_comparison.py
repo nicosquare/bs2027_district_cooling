@@ -71,15 +71,23 @@ def surrogate_rows(job) -> tuple[str, int, np.ndarray, np.ndarray]:
 
 def train_surrogates(cfg, sc, window, workers: int) -> None:
     """MPC (exact forecast) on every TMY week and [surrogate] tariff; one model per tariff and test fold, fitted
-    on the other fold's weeks. Writes results/surrogate_rows.npz and results/surrogate_models.pkl."""
+    on the other fold's weeks. Writes results/surrogate_rows.npz and results/surrogate_models.pkl.
+    Tariffs that already have models there are kept as they are (their rows too); only new tariffs are fitted."""
 
-    keep = [t for t in tariffs(cfg, sc) if t["tariff"] in sc["surrogate"]["tariffs"]]
+    old_models = pickle.loads(MODELS.read_bytes()) if MODELS.exists() else {}
+    rows_path = ROOT / "results" / "surrogate_rows.npz"
+    old_rows = dict(np.load(rows_path)) if rows_path.exists() and old_models else {}
+    keep = [t for t in tariffs(cfg, sc) if t["tariff"] in sc["surrogate"]["tariffs"]
+            and (t["tariff"], 0) not in old_models]
+    if not keep:
+        print("every [surrogate] tariff already has models", flush=True)
+        return
     jobs = [(w, d0, t, "MPC", 0.0, 0, window) for w, d0 in weeks(sc) if w == "tmy" for t in keep]
     with Pool(workers) as pool:
         rows = pool.map(surrogate_rows, jobs, chunksize=1)
-    np.savez_compressed(ROOT / "results" / "surrogate_rows.npz", **{
+    np.savez_compressed(rows_path, **old_rows, **{
         f"{t}|fold{f}|{i}|{name}": a for i, (t, f, x, y) in enumerate(rows) for name, a in (("x", x), ("y", y))})
-    models = {}
+    models = dict(old_models)
     for t in keep:
         for test_fold in (0, 1):
             train = [(x, y) for name, f, x, y in rows if name == t["tariff"] and f != test_fold]
@@ -87,7 +95,7 @@ def train_surrogates(cfg, sc, window, workers: int) -> None:
                                                              np.concatenate([y for _, y in train]),
                                                              seed=sc["surrogate"]["seed"])
     MODELS.write_bytes(pickle.dumps(models))
-    print(f"{len(models)} models from {len(rows)} MPC runs", flush=True)
+    print(f"{len(models) - len(old_models)} new models from {len(rows)} MPC runs ({len(models)} in all)", flush=True)
 
 
 def surrogate_jobs(cfg, sc, window) -> list[tuple]:

@@ -145,5 +145,5 @@ variants = [
 # exact forecast; folds of alternate TMY weeks from [comparison] first_week (decision 5 of the plan); tested on the
 # same forecasts (errors, seeds) as MPC, staging as for the rules.
 [surrogate]
-tariffs = ["flat", "tou_1.3", "grid_peak|Lazard gas peaking low"]
+tariffs = ["flat", "tou_1.3", "grid_peak|Lazard gas peaking low", "own_peak|Lazard gas peaking low", "both|Lazard gas peaking low"]
 seed = 0
