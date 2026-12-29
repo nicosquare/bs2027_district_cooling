@@ -160,6 +160,11 @@ def experiment_a() -> None:
     best["ratio"] = best.peaker.map(pay) / best.cost
     define("A/ratioMin", best.ratio.min(), 0, src + " min over error and peaker of Y / (Z + penalty)")
     define("A/ratioMax", best.ratio.max(), 0, src + " max over error and peaker of Y / (Z + penalty)")
+    rule = pd.read_csv(RES / "season_rule.csv").iloc[0]  # RB-E on the Season cut, no forecast
+    define("A/rule/Z", rule.z_aed, 0, "results/season_rule.csv")
+    define("A/rule/missed", rule.violation_hours, 0, "results/season_rule.csv, window hours short")
+    define("A/rule/ratioLow", pay[LOW] / rule.z_aed, 0, "Y (low peaker) / RB-E Z")
+    define("A/rule/ratioHigh", pay[HIGH] / rule.z_aed, 0, "Y (high peaker) / RB-E Z")
     cuts = pd.read_csv(RES / "mpc_incentive_cuts.csv")
     define("A/ZperkW", cuts[(cuts.sigma == 0)].z_aed_per_kw.iloc[0], 1, "results/mpc_incentive_cuts.csv")
     define("A/windowHours", cuts.window_hours.iloc[0], 0, "results/mpc_incentive_cuts.csv")
@@ -321,7 +326,7 @@ def comparison_table(means) -> None:
     write_table("tab04-comparison", "Mean \\mSaving{} against the no-tank plant (\\% of the no-tank bill) over the "
                 "\\nWeeks{} \\TMY summer weeks, by tariff, controller and day-ahead forecast error (mean of "
                 "\\res{set/seeds} seeds). \\cSMPC{} was run on the flat, \\tToU{} and demand-charge tariffs at "
-                "5--20\\,\\%; \\cSUR{} on \\tFlat, \\tToU{} and \\tGridL; --: not run.", "tab:comparison",
+                "5--20\\,\\%; \\cSUR{} on all but the high-rate demand charges; --: not run.", "tab:comparison",
                 "l" + "r" * 15, head, body, wide=True)
 
 
