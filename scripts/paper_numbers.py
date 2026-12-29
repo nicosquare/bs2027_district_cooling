@@ -440,7 +440,7 @@ SENS = [("Base case", None), ("Chiller kW/RT $-$15\\,\\%", "chillers.rated_kw_pe
         ("Loss 0.04\\,\\%/h", "tank.loss_per_hour_0.0004"), ("Loss 0.16\\,\\%/h", "tank.loss_per_hour_0.0016"),
         ("Window 16:00--20:00", "window_16-20"), ("Window 20:00--24:00", "window_20-24"),
         ("Window 18:00--20:00", "window_18-20"), ("Window 17:00--23:00", "window_17-23"),
-        ("\\tToU{} ratio 1.2", "tou_1.2"), ("\\tToU{} ratio 2.0", "tou_2.0")]
+        ("\\tToUr{1.2}", "tou_1.2"), ("\\tToUr{2.0}", "tou_2.0")]
 
 
 def sensitivity() -> None:
@@ -485,8 +485,8 @@ def sensitivity() -> None:
     head = ("\\multirow{2}{*}{Variant} & \\multicolumn{3}{c}{\\tToU} & \\multicolumn{3}{c}{\\tGridL} \\\\\n"
             " & \\cPF & \\MPC & \\cRBTS & \\cPF & \\MPC & \\cRBTS")
     write_table("tab06-sensitivity", "One factor at a time: mean \\mSaving{} (\\%) over the \\nWeeks{} \\TMY "
-                "weeks; \\MPC{} at 10\\,\\% forecast error (mean of \\res{set/seeds} seeds). For the \\tToU{} ratio "
-                "rows the left block is the tariff named in the row.", "tab:sensitivity", "lrrrrrr", head, body)
+                "weeks; \\MPC{} at 10\\,\\% forecast error (mean of \\res{set/seeds} seeds). For the \\tToUr{1.2} and "
+                "\\tToUr{2.0} rows the left block is that tariff.", "tab:sensitivity", "lrrrrrr", head, body)
 
 
 # ---------------------------------------------------------------- complexity and regime tree

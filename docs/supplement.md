@@ -76,7 +76,7 @@ Demand-response events: share of cases with no missed event hour (%) / mean extr
 
 ### Sensitivity
 
-One factor at a time: mean saving (%) over the 17 TMY weeks; MPC at 10 % forecast error (mean of 3 seeds). For the ToU<sub>1.3</sub> ratio rows the left block is the tariff named in the row.
+One factor at a time: mean saving (%) over the 17 TMY weeks; MPC at 10 % forecast error (mean of 3 seeds). For the ToU<sub>1.2</sub> and ToU<sub>2.0</sub> rows the left block is that tariff.
 
 | Variant | ToU<sub>1.3</sub> PF | ToU<sub>1.3</sub> MPC | ToU<sub>1.3</sub> RB-TS | Peak<sub>low</sub> PF | Peak<sub>low</sub> MPC | Peak<sub>low</sub> RB-TS |
 |---|---|---|---|---|---|---|
@@ -97,5 +97,5 @@ One factor at a time: mean saving (%) over the 17 TMY weeks; MPC at 10 % forec
 | Window 20:00–24:00 | 1.34 | 1.23 | 0.92 | 2.49 | 0.50 | 1.06 |
 | Window 18:00–20:00 | 0.72 | 0.63 | 0.29 | 2.60 | 1.08 | 2.02 |
 | Window 17:00–23:00 | 1.61 | 1.49 | 1.07 | 2.38 | 0.39 | 0.04 |
-| ToU<sub>1.3</sub> ratio 1.2 | 0.76 | 0.65 | 0.41 |  |  |  |
-| ToU<sub>1.3</sub> ratio 2.0 | 4.91 | 4.80 | 4.06 |  |  |  |
+| ToU<sub>1.2</sub> | 0.76 | 0.65 | 0.41 |  |  |  |
+| ToU<sub>2.0</sub> | 4.91 | 4.80 | 4.06 |  |  |  |
