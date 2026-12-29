@@ -4,7 +4,7 @@ from pathlib import Path
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
-from mpc_incentive import best_staging, clipped_errors  # noqa: E402
+from mpc_incentive import best_staging, clipped_errors, season_jobs  # noqa: E402
 
 from open_energy_lab.district_cooling import Auxiliaries, ChillerGroup, Plant, Tank, replay
 
@@ -73,3 +73,11 @@ def test_season_fold_matches_the_event_cases() -> None:
     first = doy("06-01")
     for day in range(122):
         assert season_fold(first, 24 * day + 19) == fold((first + day,))
+
+
+def test_season_jobs_sur_tries_every_margin_with_an_exact_forecast() -> None:
+    margins, noisy, seeds = [0.0, 500.0], [0.1], [1, 2]
+    assert season_jobs("rule", margins, noisy, seeds) == [("rule", 0.0, 0.0, 0)]
+    sur = season_jobs("sur", margins, noisy, seeds)
+    assert [j for j in sur if j[1] == 0.0] == [("sur", 0.0, 0.0, 0), ("sur", 0.0, 500.0, 0)]
+    assert len(sur) == len(margins) * (1 + len(noisy) * len(seeds))

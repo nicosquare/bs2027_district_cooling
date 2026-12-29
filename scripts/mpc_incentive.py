@@ -109,6 +109,15 @@ def season_controller(cfg, sc, load, factor, hour, in_window, flat, base_kw, kin
     return staged(plant, lambda t, soc: policies[season_fold(first, t)](t, soc), load, factor)
 
 
+def season_jobs(kind: str, margins, noisy, seeds) -> list[tuple]:
+    """Season-cut jobs for RB-E or SUR. RB-E has no forecast: one run. SUR runs every margin even with an exact
+    forecast, since it only approximates MPC's tank flow and that error needs a margin too (MPC needs none there)."""
+
+    if kind == "rule":
+        return [(kind, 0.0, 0.0, 0)]
+    return [(kind, 0.0, mg, 0) for mg in margins] + [(kind, sg, mg, sd) for sd in seeds for sg in noisy for mg in margins]
+
+
 def season_fold(first_doy: int, t: int) -> int:
     """Surrogate fold of season hour ``t``: alternate weeks of its day, as ``mpc_events.fold`` does for a case."""
 
@@ -151,9 +160,7 @@ def main() -> None:
     noisy = [sg for sg in sc["forecast"]["sigma_at_24h"] if sg > 0]
     if args.rule or args.surrogate:
         kind = "rule" if args.rule else "sur"
-        jobs = [(kind, 0.0, 0.0, 0)]
-        if kind == "sur":
-            jobs += [(kind, sg, mg, sd) for sd in seeds for sg in noisy for mg in s["cap_margin_kw"]]
+        jobs = season_jobs(kind, s["cap_margin_kw"], noisy, seeds)
         jobs = jobs[: args.limit] if args.limit else jobs
         out = {}
         with Pool(workers) as pool:
