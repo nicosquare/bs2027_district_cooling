@@ -519,7 +519,7 @@ def complexity() -> None:
     rbe = "\\cRBE & -- & No & Warning, load, cap & -- & $<$0.001 \\\\"
     body = body[4:] + [rbe] + body[:4]  # rule-based first, as in Methods
     write_table("tab02-controllers", "What each controller needs to run. Tuned: the controller's free parameter, "
-                "chosen out of sample. Time: s per hourly decision (\\cPF: per 9-day run).", "tab:controllers",
+                "chosen out of sample. Time: s per hourly decision (\\cPF: one solve per run).", "tab:controllers",
                 "lll>{\\raggedright\\arraybackslash}Xlr",
                 "Controller & Forecast & Solver & Other inputs & Tuned & Time (s)", body, x=True)
     section("regime tree: results/regime_tree.txt")
