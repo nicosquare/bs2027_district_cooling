@@ -518,10 +518,8 @@ def complexity() -> None:
         body.append(f"\\c{key} & {forecast} & {solver} & {other} & {tuned} & {sec} \\\\")
     rbe = "\\cRBE & -- & No & Warning, load, cap & -- & $<$0.001 \\\\"
     body = body[4:] + [rbe] + body[:4]  # rule-based first, as in Methods
-    write_table("tab02-controllers", "What each controller needs to run. \\MPC{} and \\cSMPC{} solve an "
-                "optimisation every hour; \\cSUR{} uses the same forecast without a solver, and the rules use no "
-                "forecast. Forecast: load, weather and prices. Tuned: chosen on the weeks not tested. Time: seconds "
-                "per hourly decision (\\cPF: per 9-day run). \\cRBE{} acts on events only.", "tab:controllers",
+    write_table("tab02-controllers", "What each controller needs to run. Tuned: the controller's free parameter, "
+                "chosen out of sample. Time: s per hourly decision (\\cPF: per 9-day run).", "tab:controllers",
                 "lll>{\\raggedright\\arraybackslash}Xlr",
                 "Controller & Forecast & Solver & Other inputs & Tuned & Time (s)", body, x=True)
     section("regime tree: results/regime_tree.txt")
