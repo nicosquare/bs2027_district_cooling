@@ -76,7 +76,9 @@ def test_surrogate_folds_alternate_weeks_and_staging_keeps_observe() -> None:
 
     cfg, sc = year_arrays("tmy")[:2]
     assert [fold(sc, d0) for _, d0 in weeks(sc)[:4]] == [0, 1, 0, 1]
-    assert len(surrogate_jobs(cfg, sc, (18, 22))) == 17 * len(sc["surrogate"]["tariffs"]) * 10
+    jobs = surrogate_jobs(cfg, sc, (18, 22))
+    assert len(jobs) == (17 + 1) * len(sc["surrogate"]["tariffs"]) * 10  # TMY weeks and the heat week
+    assert sum(j[0] == "heat" for j in jobs) == len(sc["surrogate"]["tariffs"]) * 10
 
     def request(t, soc):
         return 0.0

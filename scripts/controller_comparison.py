@@ -99,15 +99,15 @@ def train_surrogates(cfg, sc, window, workers: int) -> None:
 
 
 def surrogate_jobs(cfg, sc, window) -> list[tuple]:
-    """The surrogate on every TMY week (tested by the model of the other fold), [surrogate] tariffs, all errors."""
+    """The surrogate on every week, [surrogate] tariffs, all errors. Each week is tested by the model fitted on the
+    other fold's TMY weeks; no model saw the heat week."""
 
     seeds, noisy = sc["forecast"]["seeds"], [s for s in sc["forecast"]["sigma_at_24h"] if s > 0]
     keep = [t for t in tariffs(cfg, sc) if t["tariff"] in sc["surrogate"]["tariffs"]]
     jobs = []
     for w, d0 in weeks(sc):
-        if w == "tmy":
-            for t in keep:
-                jobs += [(w, d0, t, "SUR", 0.0, 0, window)] + [(w, d0, t, "SUR", sg, sd, window) for sd in seeds for sg in noisy]
+        for t in keep:
+            jobs += [(w, d0, t, "SUR", 0.0, 0, window)] + [(w, d0, t, "SUR", sg, sd, window) for sd in seeds for sg in noisy]
     return jobs
 
 
