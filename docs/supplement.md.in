@@ -52,3 +52,10 @@ PF and MPC solve the same mixed-integer linear program with HiGHS through Pyomo.
 ### Sensitivity
 
 {{table:tab06-sensitivity}}
+
+## S5. Checking the regime map
+
+- **Trees:** scikit-learn decision trees, depth 4, every leaf at least 3 % of the runs (`scripts/regime_tree.py`).
+- **Labels:** each run gets the controller that saved the most, or "idle" if none saved money; for events, the cheapest controller that missed no hour, or "none".
+- **Features:** tariff, forecast error and window length; for the sensitivity runs also round-trip efficiency and tank size; for events, weather, event length and warning.
+- **Accuracy:** on held-out weeks, two folds of alternate weeks.

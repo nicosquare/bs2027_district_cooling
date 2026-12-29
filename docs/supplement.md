@@ -99,3 +99,10 @@ One factor at a time: mean saving (%) over the 17 TMY weeks; MPC at 10 % forec
 | Window 17:00–23:00 | 1.61 | 1.49 | 1.07 | 2.38 | 0.39 | 0.04 |
 | ToU<sub>1.2</sub> | 0.76 | 0.65 | 0.41 |  |  |  |
 | ToU<sub>2.0</sub> | 4.91 | 4.80 | 4.06 |  |  |  |
+
+## S5. Checking the regime map
+
+- **Trees:** scikit-learn decision trees, depth 4, every leaf at least 3 % of the runs (`scripts/regime_tree.py`).
+- **Labels:** each run gets the controller that saved the most, or "idle" if none saved money; for events, the cheapest controller that missed no hour, or "none".
+- **Features:** tariff, forecast error and window length; for the sensitivity runs also round-trip efficiency and tank size; for events, weather, event length and warning.
+- **Accuracy:** on held-out weeks, two folds of alternate weeks.
