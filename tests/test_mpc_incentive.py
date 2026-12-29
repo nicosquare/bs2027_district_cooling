@@ -43,3 +43,33 @@ def test_notice_and_cases() -> None:
     kinds = [(w, len(d)) for w, d in cases(load_config(), sc)]
     assert kinds.count(("tmy", 1)) == 122 and kinds.count(("tmy", 3)) == 120
     assert kinds.count(("heat", 1)) == 14 and kinds.count(("heat", 3)) == 12
+
+
+def test_season_rule_charges_before_the_window_and_holds_the_cap() -> None:
+    import tomllib
+    from mpc_events import ROOT
+    from mpc_incentive import season_controller
+    from bs2027_district_cooling.incentive import window_mask
+    from bs2027_district_cooling.plant import build_plant, load_config
+
+    cfg = load_config()
+    sc = tomllib.loads((ROOT / "configs" / "scenarios.toml").read_text())
+    hour = np.arange(48) % 24
+    in_window = window_mask(hour, tuple(cfg["incentive"]["peak_window_h"]))
+    load, factor = np.full(48, 9000.0), np.ones(48)
+    no_tank = build_plant(cfg, storage=False)
+    base_kw = replay(no_tank, load, factor, np.zeros(48), 0.0, chillers_on=best_staging(no_tank, load, factor)).total_kw
+    policy = season_controller(cfg, sc, load, factor, hour, in_window, 0.44, base_kw, "rule", None, 0.0)
+    trace = replay(build_plant(cfg), load, factor, policy, 0.0)
+    cut = sc["season"]["firm_cut_kw"]
+    assert trace.tank_rt[:18].max() > 0  # charges ahead of the first evening (announced a day ahead)
+    assert (trace.total_kw[in_window] <= base_kw[in_window] - cut + 1.0).all()
+
+
+def test_season_fold_matches_the_event_cases() -> None:
+    from mpc_events import doy, fold
+    from mpc_incentive import season_fold
+
+    first = doy("06-01")
+    for day in range(122):
+        assert season_fold(first, 24 * day + 19) == fold((first + day,))
