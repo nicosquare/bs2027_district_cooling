@@ -28,6 +28,13 @@ PF and MPC solve the same mixed-integer linear program with HiGHS through Pyomo.
 
 ## S3. Test cases and billing
 
+### End-of-run credit
+
+- **Rate:** the cooling left in the tank at the end of a run is credited at the cheapest cost of making it during the run: the lowest slope of the chiller part-load curve at the run's coolest hour, plus pumps and towers, times the flat price (the lowest price in every tariff). This gives 0.20 to 0.28 AED per RT h.
+- **Rules:** they end the week with 1 479 (RB-TS) to 8 308 RT h (RB-P) on average; the credit adds at most 0.35 points to a rule's mean saving.
+- **MPC and SMPC:** they plan past the end of the week and, when a demand charge is billed, keep cooling for the next week's peak: MPC ends with 12 100 RT h on average under Max and 9 000 RT h under Both, against at most 440 RT h under the energy tariffs. Their end level comes from re-solving every run; the credit adds at most 0.47 points to their mean saving.
+- **PF:** not credited; an empty end is optimal for it.
+
 ## S4. Full results
 
 ### Tariff cases
