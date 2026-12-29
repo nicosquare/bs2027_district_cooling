@@ -498,9 +498,9 @@ def complexity() -> None:
     pf = d[d.controller == "PF"].saving_pct.mean()
     # Forecast, solver at each decision, other inputs, settings chosen on the other fold of weeks.
     spec = [("PF", 0.0, "Exact", "Yes", "--", "--"),
-            ("MPC", 0.1, "48\\,h", "Yes", "Metered peak", "Event margin"),
+            ("MPC", 0.1, "48\\,h", "Yes", "Metered peak", "Margin \\margin{}"),
             ("SMPC", 0.1, "48\\,h", "Yes", "Metered peak, error spread", "--"),
-            ("SUR", 0.1, "48\\,h", "No", "Trained on \\MPC{} runs", "Event margin"),
+            ("SUR", 0.1, "48\\,h", "No", "Trained on \\MPC{} runs", "Margin \\margin{}"),
             ("RB-T", 0.0, "--", "No", "Clock", "--"),
             ("RB-TS", 0.0, "--", "No", "Clock, tank, load", "Ceiling"),
             ("RB-L", 0.0, "--", "No", "Load", "Set point"),
@@ -517,10 +517,10 @@ def complexity() -> None:
         define(f"K/{key}/share", sh, 0, "mean saving / PF saving, ToU 1.3")
         body.append(f"\\c{key} & {forecast} & {solver} & {other} & {tuned} & {sec} \\\\")
     body.append("\\cRBE & -- & No & Warning, load, cap & -- & $<$0.001 \\\\")
-    write_table("tab02-controllers", "Controllers: forecast of load, weather and prices; whether a solver runs "
-                "at each hourly decision; other inputs; tuned settings, chosen on the weeks not tested; and "
-                "computing time per decision (s; \\cPF: one solve per "
-                "9-day run). \\cRBE{} acts on events only.", "tab:controllers",
+    write_table("tab02-controllers", "What each controller needs to run. \\MPC{} and \\cSMPC{} solve an "
+                "optimisation every hour; \\cSUR{} uses the same forecast without a solver, and the rules use no "
+                "forecast. Forecast: load, weather and prices. Tuned: chosen on the weeks not tested. Time: seconds "
+                "per hourly decision (\\cPF: per 9-day run). \\cRBE{} acts on events only.", "tab:controllers",
                 "lll>{\\raggedright\\arraybackslash}Xlr",
                 "Controller & Forecast & Solver & Other inputs & Tuned & Time (s)", body, x=True)
     section("regime tree: results/regime_tree.txt")
