@@ -244,6 +244,14 @@ def comparison() -> dict:
     heat = heat[(heat.weather == "heat") & (heat.controller == "PF")].set_index("tariff").saving_pct
     define("C/heat/pf/gridH", heat[f"grid_peak|{HIGH}"], 2, "results/comparison.csv, heat week")
     define("C/heat/pf/tou13", heat["tou_1.3"], 2, "results/comparison.csv, heat week")
+    own = f"own_peak|{HIGH}"
+    hs = credited("comparison_sur")
+    hs = hs[(hs.weather == "heat") & (hs.tariff == own)].groupby("sigma").saving_pct.mean()
+    hm = credited("comparison")
+    hm = hm[(hm.weather == "heat") & (hm.tariff == own) & (hm.controller == "MPC")].groupby("sigma").saving_pct.mean()
+    define("C/heat/sur/ownH/10", hs[0.1], 2, "results/comparison_sur.csv, heat week, no model saw a heat week")
+    # the Limitations text says: SUR nearly idle, loses less than MPC at the same error, below MPC with an exact forecast
+    assert abs(hs[0.1]) < 0.1 and hm[0.1] < hs[0.1] < hm[0.0]
     # runs
     define("C/runs", len(pd.read_csv(RES / "comparison.csv")), 0, "rows of results/comparison.csv")
     define("C/smpcRuns", len(pd.read_csv(RES / "comparison_smpc.csv")), 0, "rows")
