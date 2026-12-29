@@ -516,7 +516,8 @@ def complexity() -> None:
         sh = 100 * x.saving_pct.mean() / pf
         define(f"K/{key}/share", sh, 0, "mean saving / PF saving, ToU 1.3")
         body.append(f"\\c{key} & {forecast} & {solver} & {other} & {tuned} & {sec} \\\\")
-    body.append("\\cRBE & -- & No & Warning, load, cap & -- & $<$0.001 \\\\")
+    rbe = "\\cRBE & -- & No & Warning, load, cap & -- & $<$0.001 \\\\"
+    body = body[4:] + [rbe] + body[:4]  # rule-based first, as in Methods
     write_table("tab02-controllers", "What each controller needs to run. \\MPC{} and \\cSMPC{} solve an "
                 "optimisation every hour; \\cSUR{} uses the same forecast without a solver, and the rules use no "
                 "forecast. Forecast: load, weather and prices. Tuned: chosen on the weeks not tested. Time: seconds "
