@@ -37,9 +37,9 @@ PF and MPC solve the same mixed-integer linear program with HiGHS through Pyomo.
 
 ### Run counts
 
-- **Tariff cases:** 2 574 runs, plus 1 296 SMPC and 850 SUR runs, and 2 574 with the 12:00–18:00 window.
+- **Tariff cases:** 2 574 runs, plus 1 296 SMPC and 1 800 SUR runs, and 2 574 with the 12:00–18:00 window.
 - **Event cases:** 24 656 MPC, 24 656 SUR and 2 680 RB-E runs.
-- **All:** 63 639 runs, including the Season and sensitivity runs; 0 left cooling unmet.
+- **All:** 64 589 runs, including the Season and sensitivity runs; 0 left cooling unmet.
 
 ### Non-delivery penalty
 
@@ -50,20 +50,20 @@ PF and MPC solve the same mixed-integer linear program with HiGHS through Pyomo.
 
 ### Tariff cases
 
-Mean saving against the no-tank plant (% of the no-tank bill) over the 17 TMY summer weeks, by tariff, controller and day-ahead forecast error (mean of 3 seeds). SMPC was run on the flat, ToU<sub>1.3</sub> and demand-charge tariffs at 5–20 %; SUR on all but the high-rate demand charges; –: not run.
+Mean saving against the no-tank plant (% of the no-tank bill) over the 17 TMY summer weeks, by tariff, controller and day-ahead forecast error (mean of 3 seeds). SMPC was run on the flat, ToU<sub>1.3</sub> and demand-charge tariffs at 5–20 %; –: not run.
 
 | Tariff | PF | MPC, error (%) 0 | MPC, error (%) 5 | MPC, error (%) 10 | MPC, error (%) 20 | SMPC, error (%) 5 | SMPC, error (%) 10 | SMPC, error (%) 20 | SUR, error (%) 0 | SUR, error (%) 10 | SUR, error (%) 20 | Rules (no forecast) RB-T | Rules (no forecast) RB-TS | Rules (no forecast) RB-L | Rules (no forecast) RB-P |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
 | Flat tariff | 0.01 | −0.03 | −0.04 | −0.06 | −0.11 | −0.02 | −0.04 | −0.10 | −0.04 | −0.05 | −0.06 | −0.89 | −0.67 | −0.22 | – |
-| ToU<sub>1.1</sub> | 0.21 | 0.15 | 0.12 | 0.10 | 0.03 | – | – | – | – | – | – | −0.26 | −0.12 | −0.21 | −0.46 |
+| ToU<sub>1.1</sub> | 0.21 | 0.15 | 0.12 | 0.10 | 0.03 | – | – | – | 0.02 | −0.01 | −0.02 | −0.26 | −0.12 | −0.21 | −0.46 |
 | ToU<sub>1.3</sub> | 1.34 | 1.30 | 1.26 | 1.23 | 1.15 | 1.28 | 1.24 | 1.17 | 1.15 | 1.12 | 1.09 | 0.93 | 0.92 | −0.20 | 0.74 |
-| ToU<sub>1.5</sub> | 2.44 | 2.40 | 2.37 | 2.33 | 2.25 | – | – | – | – | – | – | 2.05 | 1.89 | −0.18 | 1.87 |
+| ToU<sub>1.5</sub> | 2.44 | 2.40 | 2.37 | 2.33 | 2.25 | – | – | – | 2.23 | 2.20 | 2.17 | 2.05 | 1.89 | −0.18 | 1.87 |
 | Peak<sub>low</sub> | 2.49 | 2.42 | 1.24 | 0.59 | 0.07 | 2.09 | 1.66 | 0.92 | 0.94 | 0.92 | 0.92 | 1.87 | 1.10 | −0.18 | – |
-| Peak<sub>high</sub> | 4.71 | 4.64 | 2.45 | 1.26 | 0.40 | 4.05 | 3.32 | 2.00 | – | – | – | 4.13 | 2.55 | −0.15 | – |
+| Peak<sub>high</sub> | 4.71 | 4.64 | 2.45 | 1.26 | 0.40 | 4.05 | 3.32 | 2.00 | 2.08 | 1.88 | 1.73 | 4.13 | 2.55 | −0.15 | – |
 | Max<sub>low</sub> | 1.17 | 0.58 | −0.16 | −0.47 | −1.00 | 0.30 | −0.03 | −0.64 | 0.23 | −0.01 | −0.19 | −2.22 | −1.10 | −0.09 | – |
-| Max<sub>high</sub> | 2.25 | 1.43 | 0.02 | −0.52 | −1.40 | 0.89 | 0.30 | −0.79 | – | – | – | −3.30 | −1.45 | 0.02 | – |
+| Max<sub>high</sub> | 2.25 | 1.43 | 0.02 | −0.52 | −1.40 | 0.89 | 0.30 | −0.79 | 0.78 | 0.39 | 0.05 | −3.30 | −1.45 | 0.02 | – |
 | Both<sub>low</sub> | 2.90 | 2.61 | 0.84 | −0.11 | −0.93 | 1.95 | 1.22 | 0.05 | 1.48 | 1.24 | 1.06 | 0.42 | 0.56 | −0.06 | – |
-| Both<sub>high</sub> | 5.14 | 4.78 | 1.69 | 0.09 | −1.23 | 3.67 | 2.44 | 0.50 | – | – | – | 1.34 | 1.42 | 0.05 | – |
+| Both<sub>high</sub> | 5.14 | 4.78 | 1.69 | 0.09 | −1.23 | 3.67 | 2.44 | 0.50 | 2.86 | 2.43 | 2.08 | 1.34 | 1.42 | 0.05 | – |
 
 ### Demand-response events
 

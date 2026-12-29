@@ -326,7 +326,7 @@ def comparison_table(means) -> None:
     write_table("tab04-comparison", "Mean \\mSaving{} against the no-tank plant (\\% of the no-tank bill) over the "
                 "\\nWeeks{} \\TMY summer weeks, by tariff, controller and day-ahead forecast error (mean of "
                 "\\res{set/seeds} seeds). \\cSMPC{} was run on the flat, \\tToU{} and demand-charge tariffs at "
-                "5--20\\,\\%; \\cSUR{} on all but the high-rate demand charges; --: not run.", "tab:comparison",
+                "5--20\\,\\%; --: not run.", "tab:comparison",
                 "l" + "r" * 15, head, body, wide=True)
 
 
