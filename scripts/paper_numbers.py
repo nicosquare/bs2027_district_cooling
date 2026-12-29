@@ -337,6 +337,13 @@ def events() -> None:
     define("B/ruleRuns", len(ru), 0, "rows of results/events_rule.csv")
     define("B/surRuns", len(su), 0, "rows of results/events_sur.csv")
     define("B/unmet", float((a.unmet_rth > 0).sum()), 0, "runs with unmet cooling, all three files")
+    # every run the paper reports: tariff, SMPC, SUR, window, event, Season and sensitivity files
+    runs = ["comparison", "comparison_smpc", "comparison_sur", "comparison_window_12_18", "mpc_events",
+            "events_rule", "events_sur", "mpc_incentive_cuts", "mpc_incentive_tou"]
+    runs += sorted(f.stem for f in RES.glob("sensitivity_*.csv") if not f.stem.endswith("_summary"))
+    every = pd.concat([pd.read_csv(RES / f"{f}.csv", usecols=["unmet_rth"]) for f in runs])
+    define("C/total", len(every), 0, "rows of all run files")
+    define("C/unmet", float((every.unmet_rth > 1e-6).sum()), 0, "runs with unmet cooling, all run files")
     define("B/negCost", float((a.extra_cost_aed < 0).sum()), 0, "runs with negative extra cost, all three files")
     cases = mp[["weather", "first_day", "event_days"]].drop_duplicates()
     for w in ("tmy", "heat"):
