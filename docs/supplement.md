@@ -35,6 +35,11 @@ PF and MPC solve the same mixed-integer linear program with HiGHS through Pyomo.
 - **MPC and SMPC:** they plan past the end of the week and, when a demand charge is billed, keep cooling for the next week's peak: MPC ends with 12 100 RT h on average under Max and 9 000 RT h under Both, against at most 440 RT h under the energy tariffs. Their end level comes from re-solving every run; the credit adds at most 0.47 points to their mean saving.
 - **PF:** not credited; an empty end is optimal for it.
 
+### Non-delivery penalty
+
+- **Rate:** per kWh short, the capacity value per kW-year divided by 24, as in Great Britain's Capacity Market (The Electricity Capacity Regulations 2014, reg. 41 and Schedule 1).
+- **Caps:** at most 200 % of the month's capacity payment and 100 % of the season's.
+
 ## S4. Full results
 
 ### Tariff cases
