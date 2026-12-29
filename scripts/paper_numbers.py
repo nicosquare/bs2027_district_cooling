@@ -590,11 +590,12 @@ def to_md(tex: str, res: dict[str, str], mac: dict[str, str]) -> str:
     out = tex
     for _ in range(4):  # macros may expand to other macros
         out = re.sub(r"\\res\{([^}]*)\}", lambda m: res[m.group(1)], out)
-        out = re.sub(r"\\tToUr\{([^}]*)\}", r"ToU \1", out)
+        out = re.sub(r"\\tToUr\{([^}]*)\}", r"ToU<sub>\1</sub>", out)
         out = re.sub(r"\\([A-Za-z]+)(?![A-Za-z])", lambda m: mac.get(m.group(1), "\\" + m.group(1)), out)
     out = re.sub(r"Table~\\ref\{tab:(\w+)\}", r"the \1 table", out)
     out = re.sub(r"\\ensuremath\{(.*?)\}(?=\s|$|[.,;)])", r"$\1$", out)
     out = re.sub(r"\\text(?:sf|bf|it)\{([^}]*)\}", r"\1", out)
+    out = re.sub(r"\\textsubscript\{([^}]*)\}", r"<sub>\1</sub>", out)
     for a, b in (("\\xspace", ""), ("$-$", "\u2212"), ("$^*$", "*"), ("\\,", "\u2009"), ("\\%", "%"),
                  ("~", " "), ("--", "\u2013"), ("{}", "")):
         out = out.replace(a, b)

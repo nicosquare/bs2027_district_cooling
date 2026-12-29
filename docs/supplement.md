@@ -23,7 +23,7 @@ PF and MPC solve the same mixed-integer linear program with HiGHS through Pyomo.
 ### Rule settings
 
 - **Grid:** RB-TS production ceiling 9,000 to 12,000 RT in steps of 500, with a floor on stored cooling of 0, 2,500 or 5,000 RT h; RB-L set point 7,000 to 10,000 RT in steps of 500.
-- **Choice:** on one fold of alternate weeks, the value with the best mean saving over the flat tariff, ToU 1.3 and the grid-peak and maximum-demand charges at the low rate; then used on the other fold.
+- **Choice:** on one fold of alternate weeks, the value with the best mean saving over the flat tariff, ToU<sub>1.3</sub> and the grid-peak and maximum-demand charges at the low rate; then used on the other fold.
 - **Chosen:** ceilings of 9 500 and 10 500 RT, no floor; set points of 7 000 and 8 000 RT.
 
 ## S3. Test cases and billing
@@ -32,20 +32,20 @@ PF and MPC solve the same mixed-integer linear program with HiGHS through Pyomo.
 
 ### Tariff cases
 
-Mean saving against the no-tank plant (% of the no-tank bill) over the 17 TMY summer weeks, by tariff, controller and day-ahead forecast error (mean of 3 seeds). SMPC was run on the flat, ToU 1.3 and demand-charge tariffs at 5–20 %; SUR on flat tariff, ToU 1.3 and GridPeak (low); –: not run.
+Mean saving against the no-tank plant (% of the no-tank bill) over the 17 TMY summer weeks, by tariff, controller and day-ahead forecast error (mean of 3 seeds). SMPC was run on the flat, ToU<sub>1.3</sub> and demand-charge tariffs at 5–20 %; SUR on flat tariff, ToU<sub>1.3</sub> and GridPeak<sub>low</sub>; –: not run.
 
 | Tariff | PF | MPC, error (%) 0 | MPC, error (%) 5 | MPC, error (%) 10 | MPC, error (%) 20 | SMPC, error (%) 5 | SMPC, error (%) 10 | SMPC, error (%) 20 | SUR, error (%) 0 | SUR, error (%) 10 | SUR, error (%) 20 | Rules (no forecast) RB-T | Rules (no forecast) RB-TS | Rules (no forecast) RB-L | Rules (no forecast) RB-P |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
 | Flat tariff | 0.01 | −0.03 | −0.04 | −0.06 | −0.11 | −0.02 | −0.04 | −0.10 | −0.04 | −0.05 | −0.06 | −0.89 | −0.67 | −0.22 | – |
-| ToU 1.1 | 0.21 | 0.15 | 0.12 | 0.10 | 0.03 | – | – | – | – | – | – | −0.26 | −0.12 | −0.21 | −0.46 |
-| ToU 1.3 | 1.34 | 1.30 | 1.26 | 1.23 | 1.15 | 1.28 | 1.24 | 1.17 | 1.15 | 1.12 | 1.09 | 0.93 | 0.92 | −0.20 | 0.74 |
-| ToU 1.5 | 2.44 | 2.40 | 2.37 | 2.33 | 2.25 | – | – | – | – | – | – | 2.05 | 1.89 | −0.18 | 1.87 |
-| GridPeak (low) | 2.49 | 2.42 | 1.24 | 0.59 | 0.07 | 2.09 | 1.66 | 0.92 | 0.94 | 0.92 | 0.92 | 1.87 | 1.10 | −0.18 | – |
-| GridPeak (high) | 4.71 | 4.64 | 2.45 | 1.26 | 0.40 | 4.05 | 3.32 | 2.00 | – | – | – | 4.13 | 2.55 | −0.15 | – |
-| MaxDemand (low) | 1.17 | 0.58 | −0.16 | −0.47 | −1.00 | 0.30 | −0.03 | −0.64 | – | – | – | −2.22 | −1.10 | −0.09 | – |
-| MaxDemand (high) | 2.25 | 1.43 | 0.02 | −0.52 | −1.40 | 0.89 | 0.30 | −0.79 | – | – | – | −3.30 | −1.45 | 0.02 | – |
-| Both (low) | 2.90 | 2.61 | 0.84 | −0.11 | −0.93 | 1.95 | 1.22 | 0.05 | – | – | – | 0.42 | 0.56 | −0.06 | – |
-| Both (high) | 5.14 | 4.78 | 1.69 | 0.09 | −1.23 | 3.67 | 2.44 | 0.50 | – | – | – | 1.34 | 1.42 | 0.05 | – |
+| ToU<sub>1.1</sub> | 0.21 | 0.15 | 0.12 | 0.10 | 0.03 | – | – | – | – | – | – | −0.26 | −0.12 | −0.21 | −0.46 |
+| ToU<sub>1.3</sub> | 1.34 | 1.30 | 1.26 | 1.23 | 1.15 | 1.28 | 1.24 | 1.17 | 1.15 | 1.12 | 1.09 | 0.93 | 0.92 | −0.20 | 0.74 |
+| ToU<sub>1.5</sub> | 2.44 | 2.40 | 2.37 | 2.33 | 2.25 | – | – | – | – | – | – | 2.05 | 1.89 | −0.18 | 1.87 |
+| GridPeak<sub>low</sub> | 2.49 | 2.42 | 1.24 | 0.59 | 0.07 | 2.09 | 1.66 | 0.92 | 0.94 | 0.92 | 0.92 | 1.87 | 1.10 | −0.18 | – |
+| GridPeak<sub>high</sub> | 4.71 | 4.64 | 2.45 | 1.26 | 0.40 | 4.05 | 3.32 | 2.00 | – | – | – | 4.13 | 2.55 | −0.15 | – |
+| MaxDemand<sub>low</sub> | 1.17 | 0.58 | −0.16 | −0.47 | −1.00 | 0.30 | −0.03 | −0.64 | – | – | – | −2.22 | −1.10 | −0.09 | – |
+| MaxDemand<sub>high</sub> | 2.25 | 1.43 | 0.02 | −0.52 | −1.40 | 0.89 | 0.30 | −0.79 | – | – | – | −3.30 | −1.45 | 0.02 | – |
+| Both<sub>low</sub> | 2.90 | 2.61 | 0.84 | −0.11 | −0.93 | 1.95 | 1.22 | 0.05 | – | – | – | 0.42 | 0.56 | −0.06 | – |
+| Both<sub>high</sub> | 5.14 | 4.78 | 1.69 | 0.09 | −1.23 | 3.67 | 2.44 | 0.50 | – | – | – | 1.34 | 1.42 | 0.05 | – |
 
 ### Demand-response events
 
@@ -64,9 +64,9 @@ Demand-response events: share of cases with no missed event hour (%) / mean extr
 
 ### Sensitivity
 
-One factor at a time: mean saving (%) over the 17 TMY weeks; MPC at 10 % forecast error (mean of 3 seeds). For the ToU 1.3 ratio rows the left block is the tariff named in the row.
+One factor at a time: mean saving (%) over the 17 TMY weeks; MPC at 10 % forecast error (mean of 3 seeds). For the ToU<sub>1.3</sub> ratio rows the left block is the tariff named in the row.
 
-| Variant | ToU 1.3 PF | ToU 1.3 MPC | ToU 1.3 RB-TS | GridPeak (low) PF | GridPeak (low) MPC | GridPeak (low) RB-TS |
+| Variant | ToU<sub>1.3</sub> PF | ToU<sub>1.3</sub> MPC | ToU<sub>1.3</sub> RB-TS | GridPeak<sub>low</sub> PF | GridPeak<sub>low</sub> MPC | GridPeak<sub>low</sub> RB-TS |
 |---|---|---|---|---|---|---|
 | Base case | 1.34 | 1.23 | 0.92 | 2.49 | 0.59 | 1.10 |
 | Chiller kW/RT −15 % | 1.32 | 1.22 | 0.92 | 2.48 | 0.58 | 1.10 |
@@ -85,5 +85,5 @@ One factor at a time: mean saving (%) over the 17 TMY weeks; MPC at 10 % forec
 | Window 20:00–24:00 | 1.34 | 1.23 | 0.92 | 2.49 | 0.50 | 1.06 |
 | Window 18:00–20:00 | 0.72 | 0.63 | 0.29 | 2.60 | 1.08 | 2.02 |
 | Window 17:00–23:00 | 1.61 | 1.49 | 1.07 | 2.38 | 0.39 | 0.04 |
-| ToU 1.3 ratio 1.2 | 0.76 | 0.65 | 0.41 |  |  |  |
-| ToU 1.3 ratio 2.0 | 4.91 | 4.80 | 4.06 |  |  |  |
+| ToU<sub>1.3</sub> ratio 1.2 | 0.76 | 0.65 | 0.41 |  |  |  |
+| ToU<sub>1.3</sub> ratio 2.0 | 4.91 | 4.80 | 4.06 |  |  |  |
