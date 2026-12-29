@@ -20,6 +20,12 @@ PF and MPC solve the same mixed-integer linear program with HiGHS through Pyomo.
 - **Folds:** the 17 weeks are split into two folds of alternate weeks; each week is controlled by the model that never saw it.
 - **Events:** the training set is the MPC runs of the TMY cases; the heat cases were never in it.
 
+### Rule settings
+
+- **Grid:** RB-TS production ceiling 9,000 to 12,000 RT in steps of 500, with a floor on stored cooling of 0, 2,500 or 5,000 RT h; RB-L set point 7,000 to 10,000 RT in steps of 500.
+- **Choice:** on one fold of alternate weeks, the value with the best mean saving over the flat tariff, ToU 1.3 and the grid-peak and maximum-demand charges at the low rate; then used on the other fold.
+- **Chosen:** ceilings of 9 500 and 10 500 RT, no floor; set points of 7 000 and 8 000 RT.
+
 ## S3. Test cases and billing
 
 ## S4. Full results
