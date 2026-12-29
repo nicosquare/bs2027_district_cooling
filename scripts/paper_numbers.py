@@ -496,32 +496,33 @@ def complexity() -> None:
     d = rows[rows.tariff == "tou_1.3"]
     hours = 24 * (SC["weeks"]["warmup_days"] + 7)
     pf = d[d.controller == "PF"].saving_pct.mean()
-    # Forecast, solver at each decision, other inputs; settings live in the supplement (S2).
-    spec = [("PF", 0.0, "Exact", "Yes", "--"),
-            ("MPC", 0.1, "48\\,h", "Yes", "Metered peak"),
-            ("SMPC", 0.1, "48\\,h, error spread", "Yes", "Metered peak"),
-            ("SUR", 0.1, "48\\,h", "No", "Trained on \\MPC{} runs"),
-            ("RB-T", 0.0, "--", "No", "Clock"),
-            ("RB-TS", 0.0, "--", "No", "Clock, tank, load"),
-            ("RB-L", 0.0, "--", "No", "Load"),
-            ("RB-P", 0.0, "--", "No", "Price")]
+    # Forecast, solver at each decision, other inputs, settings chosen on the other fold of weeks.
+    spec = [("PF", 0.0, "Exact", "Yes", "--", "--"),
+            ("MPC", 0.1, "48\\,h", "Yes", "Metered peak", "Event margin"),
+            ("SMPC", 0.1, "48\\,h", "Yes", "Metered peak, error spread", "--"),
+            ("SUR", 0.1, "48\\,h", "No", "Trained on \\MPC{} runs", "Event margin"),
+            ("RB-T", 0.0, "--", "No", "Clock", "--"),
+            ("RB-TS", 0.0, "--", "No", "Clock, tank, load", "Ceiling"),
+            ("RB-L", 0.0, "--", "No", "Load", "Set point"),
+            ("RB-P", 0.0, "--", "No", "Price", "--")]
     body = []
-    for ctl, sigma, forecast, solver, other in spec:
+    for ctl, sigma, forecast, solver, other, tuned in spec:
         x = d[(d.controller == ctl) & (d.sigma == sigma)]
         per = x.seconds.mean() / (1 if ctl == "PF" else hours)
         key = ctl.replace("-", "")
-        sec = f"{x.seconds.mean():.1f} per run" if ctl == "PF" else (
+        sec = f"{x.seconds.mean():.1f}/run" if ctl == "PF" else (
             f"{per:.3f}" if per >= 0.001 else "$<$0.001")
         define(f"K/{key}/sec", sec, source="results/comparison*.csv seconds / hourly decisions (PF: per run)")
         sh = 100 * x.saving_pct.mean() / pf
         define(f"K/{key}/share", sh, 0, "mean saving / PF saving, ToU 1.3")
-        body.append(f"\\c{key} & {forecast} & {solver} & {other} & {sec} \\\\")
-    body.append("\\cRBE & -- & No & Warning, load, cap & $<$0.001 \\\\")
+        body.append(f"\\c{key} & {forecast} & {solver} & {other} & {tuned} & {sec} \\\\")
+    body.append("\\cRBE & -- & No & Warning, load, cap & -- & $<$0.001 \\\\")
     write_table("tab02-controllers", "Controllers: forecast of load, weather and prices; whether a solver runs "
-                "at each hourly decision; other inputs; and computing time per decision (s; \\cPF: one solve per "
+                "at each hourly decision; other inputs; tuned settings, chosen on the weeks not tested; and "
+                "computing time per decision (s; \\cPF: one solve per "
                 "9-day run). \\cRBE{} acts on events only.", "tab:controllers",
-                "l>{\\raggedright\\arraybackslash}Xl>{\\raggedright\\arraybackslash}Xr",
-                "Controller & Forecast & Solver & Other inputs & Time (s)", body, x=True)
+                "lll>{\\raggedright\\arraybackslash}Xlr",
+                "Controller & Forecast & Solver & Other inputs & Tuned & Time (s)", body, x=True)
     section("regime tree: results/regime_tree.txt")
     text = (RES / "regime_tree.txt").read_text()
     for block, key in (("tariffs", "tariffs"), ("sensitivity", "sens"), ("events", "events")):
