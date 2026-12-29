@@ -165,6 +165,21 @@ def experiment_a() -> None:
     define("A/rule/missed", rule.violation_hours, 0, "results/season_rule.csv, window hours short")
     define("A/rule/ratioLow", pay[LOW] / rule.z_aed, 0, "Y (low peaker) / RB-E Z")
     define("A/rule/ratioHigh", pay[HIGH] / rule.z_aed, 0, "Y (high peaker) / RB-E Z")
+    # SUR on the Season cut: margin = cheapest that misses no hour (no penalty then, as for MPC's A/Z keys)
+    sur = pd.read_csv(RES / "season_sur.csv").groupby(["sigma", "margin_kw"])[["z_aed", "violation_hours"]].mean()
+    src = "results/season_sur.csv"
+    define("A/sur/missed0", sur.loc[(0.0, 0.0)].violation_hours, 0, src + ", exact forecast, no margin")
+    ok0 = sur.loc[0.0][sur.loc[0.0].violation_hours == 0].z_aed
+    define("A/sur/margin0", ok0.idxmin(), 0, src + ", cheapest margin with no miss, exact forecast")
+    for sigma, key in ((0.0, "0"), (0.05, "5")):
+        ok = sur.loc[sigma][sur.loc[sigma].violation_hours == 0].z_aed
+        mpc_best = per[(per.sigma == sigma) & (per.peaker == LOW)].sort_values("cost").iloc[0]
+        assert mpc_best.penalty_aed == 0
+        define(f"A/sur/extra{key}", 100 * (ok.min() / mpc_best.z_aed - 1), 0, src + " vs A/Z, cheapest no-miss margin")
+    # the text says: at 10 % SUR misses at every margin, MPC not; at 20 % both miss at every margin
+    miss = lambda d, s: d.loc[s].violation_hours.min()  # noqa: E731
+    mpcv = pd.read_csv(RES / "mpc_incentive_cuts.csv").groupby(["sigma", "margin_kw"])[["violation_hours"]].mean()
+    assert miss(sur, 0.1) > 0 and miss(mpcv, 0.1) == 0 and miss(sur, 0.2) > 0 and miss(mpcv, 0.2) > 0
     cuts = pd.read_csv(RES / "mpc_incentive_cuts.csv")
     define("A/ZperkW", cuts[(cuts.sigma == 0)].z_aed_per_kw.iloc[0], 1, "results/mpc_incentive_cuts.csv")
     define("A/windowHours", cuts.window_hours.iloc[0], 0, "results/mpc_incentive_cuts.csv")
