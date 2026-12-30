@@ -180,6 +180,23 @@ def experiment_a() -> None:
     miss = lambda d, s: d.loc[s].violation_hours.min()  # noqa: E731
     mpcv = pd.read_csv(RES / "mpc_incentive_cuts.csv").groupby(["sigma", "margin_kw"])[["violation_hours"]].mean()
     assert miss(sur, 0.1) > 0 and miss(mpcv, 0.1) == 0 and miss(sur, 0.2) > 0 and miss(mpcv, 0.2) > 0
+    # Season table: per error, the cheapest margin with no miss, else the margin that misses fewest (mean of seeds)
+    def choice(runs):
+        m = runs.groupby(["sigma", "margin_kw"])[["z_aed", "violation_hours"]].mean().reset_index()
+        return m.sort_values(["violation_hours", "z_aed"]).groupby("sigma").first()
+
+    pick = {k: choice(pd.read_csv(RES / f)) for k, f in (("MPC", "mpc_incentive_cuts.csv"), ("SUR", "season_sur.csv"))}
+    assert pick["MPC"].z_aed[0.0] == float(per[(per.sigma == 0) & (per.peaker == LOW)].z_aed.min())
+    missed = lambda h: "0" if h == 0 else f"{h:.1f}"  # noqa: E731
+    body = [f"{100 * sg:.0f} & " + " & ".join(f"{pick[k].z_aed[sg] / 1e3:.1f} & {missed(pick[k].violation_hours[sg])}"
+                                               for k in ("MPC", "SUR")) + " \\\\" for sg in SIGMA_KEYS]
+    body += ["\\hline", f"\\multicolumn{{5}}{{@{{}}l}}{{\\cRBE{{}}, no forecast: \\Zop{{}} = {rule.z_aed / 1e3:.1f}, "
+             f"{missed(rule.violation_hours)} hours missed}} \\\\"]
+    write_table("tab09-season", "\\caseSeason{} case: the plant operator's cost \\Zop{} (thousand AED) and the window "
+                "hours missed, mean over seeds, at the cheapest margin that misses none, else fewest. The grid's value "
+                "\\Ygrid{} is \\res{A/Ylow} to \\res{A/Yhigh}\\,AED.", "tab:season", "@{}l*{4}{>{\\raggedleft\\arraybackslash}X}@{}",
+                "& \\multicolumn{2}{c}{\\MPC} & \\multicolumn{2}{c}{\\cSUR} \\\\ Forecast error (\\%) & \\Zop{} & "
+                "Missed & \\Zop{} & Missed", body, x=True)
     cuts = pd.read_csv(RES / "mpc_incentive_cuts.csv")
     define("A/ZperkW", cuts[(cuts.sigma == 0)].z_aed_per_kw.iloc[0], 1, "results/mpc_incentive_cuts.csv")
     define("A/windowHours", cuts.window_hours.iloc[0], 0, "results/mpc_incentive_cuts.csv")

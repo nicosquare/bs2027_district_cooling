@@ -107,28 +107,6 @@ def fig1_net_load():
     save(fig, "fig1_net_load")
 
 
-def fig2_incentive_gap():
-    p = pd.read_csv(RES / "mpc_penalty.csv")
-    p["cost"] = p.z_aed + p.penalty_aed
-    cost = p.groupby(["sigma", "peaker", "margin_kw"]).cost.mean().groupby(["sigma", "peaker"]).min().unstack()
-    pay = p.groupby("peaker").payment_aed.first().sort_values()
-    fig, ax = plt.subplots(figsize=(COL, 1.9), constrained_layout=True)
-    y = np.arange(len(cost))[::-1]
-    for yi, (sigma, row) in zip(y, cost.iterrows()):
-        ax.plot([row.min() / 1e3, row.max() / 1e3], [yi, yi], color=STYLE["MPC"]["color"], linewidth=3,
-                solid_capstyle="round")
-        ax.plot([pay.min() / 1e3, pay.max() / 1e3], [yi, yi], color=STYLE["RULE"]["color"], linewidth=3,
-                solid_capstyle="round")
-    ax.text(cost.values.max() / 1e3, y[0] + 0.35, "operator's cost $Z$", color=INK, ha="center", va="bottom")
-    ax.text(np.sqrt(pay.min() * pay.max()) / 1e3, y[0] + 0.35, "grid's value $Y$", color=INK, ha="center",
-            va="bottom")
-    ax.set_xscale("log")
-    ax.set(yticks=y, yticklabels=[f"{s:.0%}" for s in cost.index], ylabel="forecast error",
-           xlabel="thousand AED per year (log scale)", ylim=(y[-1] - 0.5, y[0] + 0.9), xlim=(15, 2000))
-    grid(ax)
-    save(fig, "fig2_incentive_gap")
-
-
 def fig3_week():
     t = np.load(TRACES)
     hours = np.arange(t["base_kw"].size)
@@ -283,7 +261,7 @@ def fig8_tornado():
     save(fig, "fig8_tornado")
 
 
-FIGURES = {1: fig1_net_load, 2: fig2_incentive_gap, 3: fig3_week, 4: fig4_comparison, 5: fig5_events, 7: fig7_complexity,
+FIGURES = {1: fig1_net_load, 3: fig3_week, 4: fig4_comparison, 5: fig5_events, 7: fig7_complexity,
            8: fig8_tornado}
 
 
