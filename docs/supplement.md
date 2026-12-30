@@ -3,7 +3,17 @@
 
 Details behind the paper's Methods and Results. The tables and numbers here are generated from the same results as the paper (`scripts/paper_numbers.py`); edit `docs/supplement.md.in`, not this file.
 
-## S1. Solver settings
+## S1. Plant and load model
+
+Details behind the paper's Plant model and Cooling load sections; the values are in the paper's Table 1.
+
+- **Weather factor:** the EnergyPlus EIR(T) curve is biquadratic in the chilled-water supply and condenser-water inlet temperatures. With the supply fixed at 3.9 °C and the condenser water 3.9 K (the tower approach) above the outdoor wet-bulb temperature, it becomes a function of the wet-bulb temperature alone.
+- **Part-load curve:** the same chiller's EIR(PLR) curve, sampled at five points between the minimum part-load ratio 0.19 and 1 into a convex piecewise-linear curve with g(1) = 1, so the optimisation stays linear. Its intercept is positive, so a chiller at the minimum part-load ratio draws 1.48 times the power per RT it draws at full load.
+- **Round-trip efficiency:** tank designers call it the figure of merit, the cooling a tank delivers as a share of what an ideal, unmixed tank would deliver. Design guides quote 0.8–0.9 for stratified tanks, which corresponds to efficiencies of 0.5–0.8 (Homan 1996). The base case uses 0.90, the top of that range; the sensitivity study uses 0.8 and 0.7.
+- **Daily mean in the load model:** the mean of the 24 hourly values of D on the day that contains the hour.
+- **Load fit:** the weather alone does not fix how much of a district load is independent of the weather, nor how much the connected buildings, with their thermal mass and different schedules, smooth the daily swing. The base b sets the annual load factor (mean over peak load), because a larger base raises the cool-season load against the summer peak; it is fitted to the providers' value 0.43. The swing k is fitted to a June–September mean daily load factor of 0.88, which no provider publishes, so we chose it.
+
+## S2. Solver settings
 
 PF and MPC solve the same mixed-integer linear program with HiGHS through Pyomo.
 
@@ -11,7 +21,7 @@ PF and MPC solve the same mixed-integer linear program with HiGHS through Pyomo.
   19 runs with a maximum-demand charge reached the limit; they stopped within 0.11 % of the solver's bound.
 - **MPC:** each hourly solve stops at a relative gap of 0.1 % or after 60 s.
 
-## S2. Controllers
+## S3. Controllers
 
 ### Tree surrogate (SUR)
 
@@ -26,7 +36,7 @@ PF and MPC solve the same mixed-integer linear program with HiGHS through Pyomo.
 - **Choice:** on one fold of alternate weeks, the value with the best mean saving over the flat tariff, ToU<sub>1.3</sub> and the grid-peak and maximum-demand charges at the low rate; then used on the other fold.
 - **Chosen:** ceilings of 9 500 and 10 500 RT, no floor; set points of 7 000 and 8 000 RT.
 
-## S3. Test cases and billing
+## S4. Test cases and billing
 
 ### End-of-run credit
 
@@ -46,7 +56,7 @@ PF and MPC solve the same mixed-integer linear program with HiGHS through Pyomo.
 - **Rate:** per kWh short, the capacity value per kW-year divided by 24, as in Great Britain's Capacity Market (The Electricity Capacity Regulations 2014, reg. 41 and Schedule 1).
 - **Caps:** at most 200 % of the month's capacity payment and 100 % of the season's.
 
-## S4. Full results
+## S5. Full results
 
 ### Tariff cases
 
@@ -67,7 +77,7 @@ Mean saving against the no-tank plant (% of the no-tank bill) over the 17 TMY su
 
 ### Demand-response events
 
-Demand-response events: share of cases with no missed event hour (%) / mean extra cost per case (AED). Cut 1.5 MW below the no-tank plant over 18:00–22:00. RB-E and MPC with an exact forecast at 0 margin; MPC and SUR with forecast error at the margin chosen on the other fold of weeks (smallest margin with no missed hour in 95 % of the ordinary cases); heat cases never used for the choice.
+Demand-response events: share of cases with no missed event hour (%) / mean extra cost per case (AED). Cut 1.5 MW below the no-tank plant over 18:00–22:00. RB-E and MPC with an exact forecast plan with no margin; MPC and SUR with forecast error use the margin chosen in advance.
 
 | Case | Warning | RB-E | MPC 0 % | MPC 10 % | SUR 10 % | MPC 20 % | SUR 20 % |
 |---|---|---|---|---|---|---|---|
@@ -106,7 +116,7 @@ One factor at a time: mean saving (%) over the 17 TMY weeks; MPC at 10 % forec
 | ToU<sub>1.2</sub> | 0.76 | 0.65 | 0.41 |  |  |  |
 | ToU<sub>2.0</sub> | 4.91 | 4.80 | 4.06 |  |  |  |
 
-## S5. Checking the regime map
+## S6. Checking the regime map
 
 - **Trees:** scikit-learn decision trees, depth 4, every leaf at least 3 % of the runs (`scripts/regime_tree.py`).
 - **Labels:** each run gets the controller that saved the most, or "idle" if none saved money; for events, the cheapest controller that missed no hour, or "none".
