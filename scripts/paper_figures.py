@@ -23,7 +23,7 @@ ROOT = Path(__file__).resolve().parents[1]
 RES, OUT = ROOT / "results", ROOT / "paper" / "figures"
 TRACES = RES / "figure_traces.npz"
 TRACE_WEEK, TRACE_DAY, TRACE_TARIFF = "2027-08-17", 228, "grid_peak|Lazard gas peaking low"
-TRACE_JOBS = [("PF", 0.0, 0), ("MPC", 0.0, 0), ("MPC", 0.1, 20261209), ("RB-T", 0.0, 0)]
+TRACE_JOBS = [("PF", 0.0, 0), ("MPC", 0.1, 20261209), ("SMPC", 0.1, 20261209), ("SUR", 0.1, 20261209), ("RB-T", 0.0, 0)]
 
 
 def trace(spec):
@@ -104,24 +104,38 @@ def fig1_net_load():
 
 
 def fig3_week():
+    """One dot per evening: the highest window-hour power (the billed hour is the week's highest) and the stored cooling
+    when the window opens, for the no-tank plant and each controller."""
     t = np.load(TRACES)
-    hours = np.arange(t["base_kw"].size)
-    fig, (ax_p, ax_s) = plt.subplots(2, 1, figsize=(FULL, 2.9), sharex=True, constrained_layout=True)
+    days = range(7)
+    win = [slice(24 * d + 18, 24 * d + 22) for d in days]
+    series = [("base", None, "No tank"), ("PF_0", "PF", "PF"), ("MPC_0.1", "MPC", "MPC"), ("SMPC_0.1", "SMPC", "SMPC"),
+              ("SUR_0.1", "SUR", "SUR"), ("RB-T_0", "RULE", "RB-T")]
+    fig, (ax_p, ax_s) = plt.subplots(2, 1, figsize=(FULL, 2.0), sharex=True, constrained_layout=True)
+    for i, (key, style, label) in enumerate(series):
+        dx = (i - (len(series) - 1) / 2) * 0.11                       # dodge the markers within each evening
+        st = {"color": MUTED, "marker": "_", "markersize": 6} if style is None else \
+            {"color": STYLE[style]["color"], "marker": STYLE[style]["marker"] or "v"}
+        kw = t["base_kw"] if style is None else t[key + "_kw"]
+        peaks = np.array([kw[w].max() / 1000 for w in win])
+        x = np.array(days) + dx
+        if style is not None:
+            label += f" ({float(t[key + '_saving']):.2f}\\%)"
+        ax_p.plot(x, peaks, linestyle="", markerfacecolor="white", label=label, **st)
+        b = int(peaks.argmax())                                          # the evening that sets the weekly charge
+        ax_p.plot(x[b], peaks[b], linestyle="", markerfacecolor=st["color"], **st)
+        if style is not None:
+            soc = np.array([t[key + "_soc"][w.start] / 1000 for w in win])
+            ax_s.plot(x, soc, linestyle="", markerfacecolor="white", **st)
     for ax in (ax_p, ax_s):
-        for d in range(7):
-            ax.axvspan(24 * d + 18, 24 * d + 22, color=GRID, linewidth=0)
         grid(ax)
-    ax_p.plot(hours, t["base_kw"] / 1000, color=MUTED, linewidth=1.0, label="No tank")
-    series = [("PF_0", "PF", "Perfect forecast"), ("MPC_0.1", "MPC", "MPC, 10\\% error"), ("RB-T_0", "RULE", "RB-T")]
-    for key, style, label in series:
-        st = {**STYLE[style], "marker": "", "label": f"{label} ({float(t[key + '_saving']):.2f}\\%)"}
-        ax_p.plot(hours, t[key + "_kw"] / 1000, **st, linewidth=1.0)
-        ax_s.plot(hours, t[key + "_soc"] / 1000, **{**st, "label": None}, linewidth=1.0)
-    ax_p.set(ylabel="plant power (MW)")
-    ax_s.set(xlabel=f"hour of the week from {TRACE_WEEK} (grey: 18:00--22:00)",
-             xticks=range(0, 169, 24), xlim=(0, 168))
-    ax_s.set_ylabel("stored (1000 RT h)")
-    ax_p.legend(ncol=4, loc="upper center", bbox_to_anchor=(0.5, 1.28))
+        for d in days[1:]:
+            ax.axvline(d - 0.5, color=GRID, linewidth=0.6)
+    dates = pd.date_range(TRACE_WEEK, periods=7)
+    ax_s.set(xticks=list(days), xticklabels=[f"{d.day} {d:%b}" for d in dates], xlim=(-0.5, 6.5))
+    ax_p.set_ylabel("Highest power\nin window (MW)")
+    ax_s.set_ylabel("Stored when\nwindow opens\n(1000 RT h)")
+    ax_p.legend(ncol=6, loc="lower center", bbox_to_anchor=(0.5, 1.0), handletextpad=0.2, columnspacing=1.2)
     save(fig, "fig3_week")
 
 
