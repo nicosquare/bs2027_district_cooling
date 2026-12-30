@@ -58,10 +58,6 @@ STYLE = {
     "SMPC": dict(color="#00b894", linestyle="-", marker="^", label="Scenario MPC"),
     "SUR": dict(color="#d28e05", linestyle="-", marker="D", label="Surrogate"),
 }
-TARIFFS = [("tou_1.3", "Time-of-use 1.3"), ("grid_peak|Lazard gas peaking low", "Grid-peak charge"),
-           ("own_peak|Lazard gas peaking low", "Own-peak charge"), ("flat", "Flat")]
-RULES = ["RB-T", "RB-TS", "RB-L", "RB-P"]
-SIGMAS = [0.0, 0.05, 0.1, 0.2]
 plt.rcParams.update({"font.size": 8, "pgf.rcfonts": False, "pgf.texsystem": "pdflatex", "font.family": "serif",
                      "axes.spines.top": False, "axes.spines.right": False, "axes.edgecolor": MUTED,
                      "axes.labelcolor": INK, "xtick.color": MUTED, "ytick.color": MUTED, "lines.linewidth": 1.4,
@@ -127,47 +123,6 @@ def fig3_week():
     ax_s.set_ylabel("stored (1000 RT h)")
     ax_p.legend(ncol=4, loc="upper center", bbox_to_anchor=(0.5, 1.28))
     save(fig, "fig3_week")
-
-
-def comparison_means():
-    base = tmy("comparison")
-    out = {}
-    for tariff, _ in TARIFFS:
-        d = base[base.tariff == tariff]
-        rules = d[d.controller.isin(RULES)].groupby("controller").saving_pct.mean()
-        out[tariff] = {
-            "PF": d[d.controller == "PF"].saving_pct.mean(),
-            "MPC": d[d.controller == "MPC"].groupby("sigma").saving_pct.mean(),
-            "RULE": (rules.idxmax(), rules.max()),
-        }
-        for name, ctl in (("comparison_smpc", "SMPC"), ("comparison_sur", "SUR")):
-            x = tmy(name)
-            x = x[x.tariff == tariff]
-            if len(x):
-                out[tariff][ctl] = x.groupby("sigma").saving_pct.mean()
-    return out
-
-
-def fig4_comparison():
-    means = comparison_means()
-    fig, axes = plt.subplots(1, 4, figsize=(FULL, 1.9), constrained_layout=True)
-    for ax, (tariff, title) in zip(axes, TARIFFS):
-        m = means[tariff]
-        x = np.array(SIGMAS) * 100
-        ax.axhline(0, color=MUTED, linewidth=0.6)
-        ax.plot(x, [m["PF"]] * 4, **STYLE["PF"])
-        rule, value = m["RULE"]
-        ax.plot(x, [value] * 4, **{**STYLE["RULE"], "marker": "", "label": f"Best rule"})
-        ax.annotate(rule, (x[-1], value), xytext=(0, 3), textcoords="offset points", ha="right", color=INK)
-        for ctl in ("MPC", "SMPC", "SUR"):
-            if ctl in m:
-                ax.plot(m[ctl].index * 100, m[ctl].values, **STYLE[ctl])
-        ax.set(title=title, xticks=x, xlabel="forecast error (\\%)")
-        grid(ax)
-    axes[0].set_ylabel("saving (\\% of no-tank bill)")
-    handles = [plt.Line2D([], [], **STYLE[k]) for k in ("PF", "MPC", "SMPC", "SUR", "RULE")]
-    fig.legend(handles=handles, ncol=5, loc="outside upper center")
-    save(fig, "fig4_comparison")
 
 
 def fig5_events():
@@ -261,7 +216,7 @@ def fig8_tornado():
     save(fig, "fig8_tornado")
 
 
-FIGURES = {1: fig1_net_load, 3: fig3_week, 4: fig4_comparison, 5: fig5_events, 7: fig7_complexity,
+FIGURES = {1: fig1_net_load, 3: fig3_week, 5: fig5_events, 7: fig7_complexity,
            8: fig8_tornado}
 
 
