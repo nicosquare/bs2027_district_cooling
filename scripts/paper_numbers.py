@@ -395,9 +395,8 @@ def events() -> None:
             "\\cSUR{} 20\\,\\%")
     write_table("tab05-events", "Demand-response events: share of cases with no \\mMissed{} (\\%) / mean "
                 "\\mExtraCost{} per case (AED). Cut \\res{set/cutMW}\\,MW below the no-tank plant over "
-                "\\winText{}. \\cRBE{} and \\MPC{} with an exact forecast at 0 margin; \\MPC{} and \\cSUR{} with "
-                "forecast error at the margin chosen on the other fold of weeks (smallest margin with no missed hour in "
-                "\\res{B/cvTarget}\\,\\% of the ordinary cases); heat cases never used for the choice.", "tab:events", "llrrrrrr", head, body, wide=True)
+                "\\winText{}. \\cRBE{} and \\MPC{} with an exact forecast plan with no margin; \\MPC{} and \\cSUR{} "
+                "with forecast error use the margin chosen in advance.", "tab:events", "llrrrrrr", head, body, wide=True)
     h6 = a[(a.weather == "heat") & (a.notice_h == 6)]
     for n in (1, 3):
         g = h6[h6.event_days == n].groupby(["controller", "sigma", "margin_kw"]).ok.mean()
