@@ -104,38 +104,40 @@ def fig1_net_load():
 
 
 def fig3_week():
-    """One dot per evening: the highest window-hour power (the billed hour is the week's highest) and the stored cooling
-    when the window opens, for the no-tank plant and each controller."""
+    """The week folded into one day, one panel per controller: plant power (top) and stored cooling (bottom), mean over
+    the 7 days with the daily range shaded (the bill is a maximum, so a range, not a std); the no-tank mean in grey;
+    the dashed line is the billed peak (the week's highest window hour)."""
     t = np.load(TRACES)
-    days = range(7)
-    win = [slice(24 * d + 18, 24 * d + 22) for d in days]
-    series = [("base", None, "No tank"), ("PF_0", "PF", "PF"), ("MPC_0.1", "MPC", "MPC"), ("SMPC_0.1", "SMPC", "SMPC"),
-              ("SUR_0.1", "SUR", "SUR"), ("RB-T_0", "RULE", "RB-T")]
-    fig, (ax_p, ax_s) = plt.subplots(2, 1, figsize=(FULL, 2.0), sharex=True, constrained_layout=True)
-    for i, (key, style, label) in enumerate(series):
-        dx = (i - (len(series) - 1) / 2) * 0.11                       # dodge the markers within each evening
-        st = {"color": MUTED, "marker": "_", "markersize": 6} if style is None else \
-            {"color": STYLE[style]["color"], "marker": STYLE[style]["marker"] or "v"}
-        kw = t["base_kw"] if style is None else t[key + "_kw"]
-        peaks = np.array([kw[w].max() / 1000 for w in win])
-        x = np.array(days) + dx
-        if style is not None:
-            label += f" ({float(t[key + '_saving']):.2f}\\%)"
-        ax_p.plot(x, peaks, linestyle="", markerfacecolor="white", label=label, **st)
-        b = int(peaks.argmax())                                          # the evening that sets the weekly charge
-        ax_p.plot(x[b], peaks[b], linestyle="", markerfacecolor=st["color"], **st)
-        if style is not None:
-            soc = np.array([t[key + "_soc"][w.start] / 1000 for w in win])
-            ax_s.plot(x, soc, linestyle="", markerfacecolor="white", **st)
-    for ax in (ax_p, ax_s):
-        grid(ax)
-        for d in days[1:]:
-            ax.axvline(d - 0.5, color=GRID, linewidth=0.6)
-    dates = pd.date_range(TRACE_WEEK, periods=7)
-    ax_s.set(xticks=list(days), xticklabels=[f"{d.day} {d:%b}" for d in dates], xlim=(-0.5, 6.5))
-    ax_p.set_ylabel("Highest power\nin window (MW)")
-    ax_s.set_ylabel("Stored when\nwindow opens\n(1000 RT h)")
-    ax_p.legend(ncol=6, loc="lower center", bbox_to_anchor=(0.5, 1.0), handletextpad=0.2, columnspacing=1.2)
+    h = np.arange(25)                                   # hour 24 repeats the next day's 0:00 so each line reaches 24
+    series = [("PF_0", "PF", "PF"), ("MPC_0.1", "MPC", "MPC, 10\\% error"), ("SMPC_0.1", "SMPC", "SMPC, 10\\% error"),
+              ("SUR_0.1", "SUR", "SUR, 10\\% error"), ("RB-T_0", "RULE", "RB-T")]
+    fig, axes = plt.subplots(2, len(series), figsize=(FULL, 2.3), sharex=True, sharey="row", constrained_layout=True)
+
+    def days(v):
+        v = np.append(v, v[-1])
+        return np.array([v[24 * d:24 * d + 25] for d in range(7)])
+
+    base = days(t["base_kw"] / 1000)
+    for c, (key, style, title) in enumerate(series):
+        ax_p, ax_s = axes[:, c]
+        col = STYLE["MPC"]["color"]                     # one colour: each panel is one controller, named in its title
+        for ax in (ax_p, ax_s):
+            ax.axvspan(18, 22, color=GRID, linewidth=0)
+            grid(ax)
+        ax_p.plot(h, base.mean(0), color=MUTED, linewidth=0.8)
+        kw = t[key + "_kw"] / 1000
+        for ax, v in ((ax_p, days(kw)), (ax_s, days(t[key + "_soc"] / 1000))):
+            ax.fill_between(h, v.min(0), v.max(0), color=col, alpha=0.25, linewidth=0)
+            ax.plot(h, v.mean(0), color=col, linewidth=1.0)
+        billed = max(kw[24 * d + 18:24 * d + 22].max() for d in range(7))
+        ax_p.axhline(billed, color=INK, linewidth=0.6, linestyle="--")
+        if c == 0:
+            ax_p.text(0.5, billed - 0.15, "Billed peak", color=INK, fontsize=7, va="top")
+        ax_p.set_title(f"{title} ({float(t[key + '_saving']):.2f}\\%)", color=INK)
+        ax_s.set(xticks=[0, 6, 12, 18, 24], xlim=(0, 24))
+    axes[0, 0].set_ylabel("Power (MW)")
+    axes[1, 0].set_ylabel("Stored\n(1000 RT h)")
+    fig.supxlabel("Hour of day", fontsize=8, color=INK)
     save(fig, "fig3_week")
 
 
