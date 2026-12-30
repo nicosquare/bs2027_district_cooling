@@ -160,6 +160,26 @@ def experiment_a() -> None:
     best["ratio"] = best.peaker.map(pay) / best.cost
     define("A/ratioMin", best.ratio.min(), 0, src + " min over error and peaker of Y / (Z + penalty)")
     define("A/ratioMax", best.ratio.max(), 0, src + " max over error and peaker of Y / (Z + penalty)")
+    rule = pd.read_csv(RES / "season_rule.csv").iloc[0]  # RB-E on the Season cut, no forecast
+    define("A/rule/Z", rule.z_aed, 0, "results/season_rule.csv")
+    define("A/rule/missed", rule.violation_hours, 0, "results/season_rule.csv, window hours short")
+    define("A/rule/ratioLow", pay[LOW] / rule.z_aed, 0, "Y (low peaker) / RB-E Z")
+    define("A/rule/ratioHigh", pay[HIGH] / rule.z_aed, 0, "Y (high peaker) / RB-E Z")
+    # SUR on the Season cut: margin = cheapest that misses no hour (no penalty then, as for MPC's A/Z keys)
+    sur = pd.read_csv(RES / "season_sur.csv").groupby(["sigma", "margin_kw"])[["z_aed", "violation_hours"]].mean()
+    src = "results/season_sur.csv"
+    define("A/sur/missed0", sur.loc[(0.0, 0.0)].violation_hours, 0, src + ", exact forecast, no margin")
+    ok0 = sur.loc[0.0][sur.loc[0.0].violation_hours == 0].z_aed
+    define("A/sur/margin0", ok0.idxmin(), 0, src + ", cheapest margin with no miss, exact forecast")
+    for sigma, key in ((0.0, "0"), (0.05, "5")):
+        ok = sur.loc[sigma][sur.loc[sigma].violation_hours == 0].z_aed
+        mpc_best = per[(per.sigma == sigma) & (per.peaker == LOW)].sort_values("cost").iloc[0]
+        assert mpc_best.penalty_aed == 0
+        define(f"A/sur/extra{key}", 100 * (ok.min() / mpc_best.z_aed - 1), 0, src + " vs A/Z, cheapest no-miss margin")
+    # the text says: at 10 % SUR misses at every margin, MPC not; at 20 % both miss at every margin
+    miss = lambda d, s: d.loc[s].violation_hours.min()  # noqa: E731
+    mpcv = pd.read_csv(RES / "mpc_incentive_cuts.csv").groupby(["sigma", "margin_kw"])[["violation_hours"]].mean()
+    assert miss(sur, 0.1) > 0 and miss(mpcv, 0.1) == 0 and miss(sur, 0.2) > 0 and miss(mpcv, 0.2) > 0
     cuts = pd.read_csv(RES / "mpc_incentive_cuts.csv")
     define("A/ZperkW", cuts[(cuts.sigma == 0)].z_aed_per_kw.iloc[0], 1, "results/mpc_incentive_cuts.csv")
     define("A/windowHours", cuts.window_hours.iloc[0], 0, "results/mpc_incentive_cuts.csv")
@@ -239,6 +259,14 @@ def comparison() -> dict:
     heat = heat[(heat.weather == "heat") & (heat.controller == "PF")].set_index("tariff").saving_pct
     define("C/heat/pf/gridH", heat[f"grid_peak|{HIGH}"], 2, "results/comparison.csv, heat week")
     define("C/heat/pf/tou13", heat["tou_1.3"], 2, "results/comparison.csv, heat week")
+    own = f"own_peak|{HIGH}"
+    hs = credited("comparison_sur")
+    hs = hs[(hs.weather == "heat") & (hs.tariff == own)].groupby("sigma").saving_pct.mean()
+    hm = credited("comparison")
+    hm = hm[(hm.weather == "heat") & (hm.tariff == own) & (hm.controller == "MPC")].groupby("sigma").saving_pct.mean()
+    define("C/heat/sur/ownH/10", hs[0.1], 2, "results/comparison_sur.csv, heat week, no model saw a heat week")
+    # the Limitations text says: SUR nearly idle, loses less than MPC at the same error, below MPC with an exact forecast
+    assert abs(hs[0.1]) < 0.1 and hm[0.1] < hs[0.1] < hm[0.0]
     # runs
     define("C/runs", len(pd.read_csv(RES / "comparison.csv")), 0, "rows of results/comparison.csv")
     define("C/smpcRuns", len(pd.read_csv(RES / "comparison_smpc.csv")), 0, "rows")
@@ -321,7 +349,7 @@ def comparison_table(means) -> None:
     write_table("tab04-comparison", "Mean \\mSaving{} against the no-tank plant (\\% of the no-tank bill) over the "
                 "\\nWeeks{} \\TMY summer weeks, by tariff, controller and day-ahead forecast error (mean of "
                 "\\res{set/seeds} seeds). \\cSMPC{} was run on the flat, \\tToU{} and demand-charge tariffs at "
-                "5--20\\,\\%; \\cSUR{} on \\tFlat, \\tToU{} and \\tGridL; --: not run.", "tab:comparison",
+                "5--20\\,\\%; --: not run.", "tab:comparison",
                 "l" + "r" * 15, head, body, wide=True)
 
 
@@ -337,6 +365,13 @@ def events() -> None:
     define("B/ruleRuns", len(ru), 0, "rows of results/events_rule.csv")
     define("B/surRuns", len(su), 0, "rows of results/events_sur.csv")
     define("B/unmet", float((a.unmet_rth > 0).sum()), 0, "runs with unmet cooling, all three files")
+    # every run the paper reports: tariff, SMPC, SUR, window, event, Season and sensitivity files
+    runs = ["comparison", "comparison_smpc", "comparison_sur", "comparison_window_12_18", "mpc_events",
+            "events_rule", "events_sur", "mpc_incentive_cuts", "mpc_incentive_tou"]
+    runs += sorted(f.stem for f in RES.glob("sensitivity_*.csv") if not f.stem.endswith("_summary"))
+    every = pd.concat([pd.read_csv(RES / f"{f}.csv", usecols=["unmet_rth"]) for f in runs])
+    define("C/total", len(every), 0, "rows of all run files")
+    define("C/unmet", float((every.unmet_rth > 1e-6).sum()), 0, "runs with unmet cooling, all run files")
     define("B/negCost", float((a.extra_cost_aed < 0).sum()), 0, "runs with negative extra cost, all three files")
     cases = mp[["weather", "first_day", "event_days"]].drop_duplicates()
     for w in ("tmy", "heat"):
@@ -440,7 +475,7 @@ SENS = [("Base case", None), ("Chiller kW/RT $-$15\\,\\%", "chillers.rated_kw_pe
         ("Loss 0.04\\,\\%/h", "tank.loss_per_hour_0.0004"), ("Loss 0.16\\,\\%/h", "tank.loss_per_hour_0.0016"),
         ("Window 16:00--20:00", "window_16-20"), ("Window 20:00--24:00", "window_20-24"),
         ("Window 18:00--20:00", "window_18-20"), ("Window 17:00--23:00", "window_17-23"),
-        ("\\tToU{} ratio 1.2", "tou_1.2"), ("\\tToU{} ratio 2.0", "tou_2.0")]
+        ("\\tToUr{1.2}", "tou_1.2"), ("\\tToUr{2.0}", "tou_2.0")]
 
 
 def sensitivity() -> None:
@@ -485,8 +520,8 @@ def sensitivity() -> None:
     head = ("\\multirow{2}{*}{Variant} & \\multicolumn{3}{c}{\\tToU} & \\multicolumn{3}{c}{\\tGridL} \\\\\n"
             " & \\cPF & \\MPC & \\cRBTS & \\cPF & \\MPC & \\cRBTS")
     write_table("tab06-sensitivity", "One factor at a time: mean \\mSaving{} (\\%) over the \\nWeeks{} \\TMY "
-                "weeks; \\MPC{} at 10\\,\\% forecast error (mean of \\res{set/seeds} seeds). For the \\tToU{} ratio "
-                "rows the left block is the tariff named in the row.", "tab:sensitivity", "lrrrrrr", head, body)
+                "weeks; \\MPC{} at 10\\,\\% forecast error (mean of \\res{set/seeds} seeds). For the \\tToUr{1.2} and "
+                "\\tToUr{2.0} rows the left block is that tariff.", "tab:sensitivity", "lrrrrrr", head, body)
 
 
 # ---------------------------------------------------------------- complexity and regime tree
@@ -496,31 +531,32 @@ def complexity() -> None:
     d = rows[rows.tariff == "tou_1.3"]
     hours = 24 * (SC["weeks"]["warmup_days"] + 7)
     pf = d[d.controller == "PF"].saving_pct.mean()
-    spec = [("PF", 0.0, "Load, weather, prices (whole period, exact)", "MIP gap, time limit"),
-            ("MPC", 0.1, "Load forecast (48\\,h), weather, prices, metered peak", "Horizon, MIP gap, time limit"),
-            ("SMPC", 0.1, "As \\MPC{} plus error spread ($\\sigma$, $\\rho$)", "As \\MPC{}, number of paths"),
-            ("SUR", 0.1, "As \\MPC{}; offline: \\MPC{} training runs", "Tree settings (defaults), training set"),
-            ("RB-T", 0.0, "Clock", "Charge hours, window, rate"),
-            ("RB-TS", 0.0, "Clock, stored cooling, load", "As \\cRBT{}, production ceiling, floor"),
-            ("RB-L", 0.0, "Load", "Set point, rate"),
-            ("RB-P", 0.0, "Price", "Two price levels, rate")]
+    # Forecast, solver at each decision, other inputs, settings chosen on the other fold of weeks.
+    spec = [("PF", 0.0, "Exact", "Yes", "--", "--"),
+            ("MPC", 0.1, "48\\,h", "Yes", "Metered peak", "Margin \\margin{}"),
+            ("SMPC", 0.1, "48\\,h", "Yes", "Metered peak, error spread", "--"),
+            ("SUR", 0.1, "48\\,h", "No", "Trained on \\MPC{} runs", "Margin \\margin{}"),
+            ("RB-T", 0.0, "--", "No", "Clock", "--"),
+            ("RB-TS", 0.0, "--", "No", "Clock, tank, load", "Ceiling"),
+            ("RB-L", 0.0, "--", "No", "Load", "Set point"),
+            ("RB-P", 0.0, "--", "No", "Price", "--")]
     body = []
-    for ctl, sigma, inputs, tuned in spec:
+    for ctl, sigma, forecast, solver, other, tuned in spec:
         x = d[(d.controller == ctl) & (d.sigma == sigma)]
         per = x.seconds.mean() / (1 if ctl == "PF" else hours)
         key = ctl.replace("-", "")
-        sec = f"{x.seconds.mean():.1f} per run" if ctl == "PF" else (
+        sec = f"{x.seconds.mean():.1f}/run" if ctl == "PF" else (
             f"{per:.3f}" if per >= 0.001 else "$<$0.001")
         define(f"K/{key}/sec", sec, source="results/comparison*.csv seconds / hourly decisions (PF: per run)")
         sh = 100 * x.saving_pct.mean() / pf
         define(f"K/{key}/share", sh, 0, "mean saving / PF saving, ToU 1.3")
-        body.append(f"\\c{key} & {inputs} & {tuned} & {sec} & {fmt(sh, 0)} \\\\")
-    body.append("\\cRBE & Clock, warning, measured load, cap & Rate, margin & $<$0.001 & -- \\\\")
-    write_table("tab02-controllers", "Controllers: what each needs, what is tuned, computing time per hourly "
-                "decision (s; \\cPF: one solve per 9-day run) and share of the \\cPF{} \\mSaving{} under "
-                "\\tToU{} (\\%; \\MPC, \\cSMPC, \\cSUR{} at 10\\,\\% error). \\cRBE{} acts on events only "
-                "(Table~\\ref{tab:events}).", "tab:controllers", "lp{0.27\\textwidth}p{0.24\\textwidth}rr",
-                "Controller & Inputs & Tuned settings & Time (s) & Share (\\%)", body, wide=True)
+        body.append(f"\\c{key} & {forecast} & {solver} & {other} & {tuned} & {sec} \\\\")
+    rbe = "\\cRBE & -- & No & Warning, load, cap & -- & $<$0.001 \\\\"
+    body = body[4:] + [rbe] + body[:4]  # rule-based first, as in Methods
+    write_table("tab02-controllers", "What each controller needs to run. Tuned: the controller's free parameter, "
+                "chosen out of sample. Time: s per hourly decision (\\cPF: one solve per run).", "tab:controllers",
+                "lll>{\\raggedright\\arraybackslash}Xlr",
+                "Controller & Forecast & Solver & Other inputs & Tuned & Time (s)", body, x=True)
     section("regime tree: results/regime_tree.txt")
     text = (RES / "regime_tree.txt").read_text()
     for block, key in (("tariffs", "tariffs"), ("sensitivity", "sens"), ("events", "events")):
@@ -553,13 +589,15 @@ def complexity() -> None:
 
 
 # ---------------------------------------------------------------- output
-def write_table(name: str, caption: str, label: str, cols: str, head: str, body: list[str], wide: bool = False) -> None:
+def write_table(name: str, caption: str, label: str, cols: str, head: str, body: list[str], wide: bool = False,
+                x: bool = False) -> None:
     env = "table*" if wide else "table"
+    tab = ("tabularx}{\\columnwidth" if x else "tabular")  # x: X columns fill the column width
     size = "\\scriptsize\\setlength{\\tabcolsep}{2.5pt}" if wide else "\\scriptsize\\setlength{\\tabcolsep}{2pt}"
     out = [f"% Generated by scripts/paper_numbers.py from results/; do not edit by hand.",
            f"\\begin{{{env}}}[t]", f"\\caption{{{caption}}}", f"\\label{{{label}}}", "\\centering" + size,
-           f"\\begin{{tabular}}{{{cols}}}", "\\hline", head + " \\\\", "\\hline", *body, "\\hline",
-           "\\end{tabular}", f"\\end{{{env}}}", ""]
+           f"\\begin{{{tab}}}{{{cols}}}", "\\hline", head + " \\\\", "\\hline", *body, "\\hline",
+           f"\\end{{{tab.split('}')[0]}}}", f"\\end{{{env}}}", ""]
     (PAPER / "tables").mkdir(exist_ok=True)
     (PAPER / "tables" / f"{name}.tex").write_text("\n".join(out))
     tables_md[name] = (caption, head, body)
@@ -587,11 +625,12 @@ def to_md(tex: str, res: dict[str, str], mac: dict[str, str]) -> str:
     out = tex
     for _ in range(4):  # macros may expand to other macros
         out = re.sub(r"\\res\{([^}]*)\}", lambda m: res[m.group(1)], out)
-        out = re.sub(r"\\tToUr\{([^}]*)\}", r"ToU \1", out)
+        out = re.sub(r"\\tToUr\{([^}]*)\}", r"ToU<sub>\1</sub>", out)
         out = re.sub(r"\\([A-Za-z]+)(?![A-Za-z])", lambda m: mac.get(m.group(1), "\\" + m.group(1)), out)
     out = re.sub(r"Table~\\ref\{tab:(\w+)\}", r"the \1 table", out)
     out = re.sub(r"\\ensuremath\{(.*?)\}(?=\s|$|[.,;)])", r"$\1$", out)
     out = re.sub(r"\\text(?:sf|bf|it)\{([^}]*)\}", r"\1", out)
+    out = re.sub(r"\\textsubscript\{([^}]*)\}", r"<sub>\1</sub>", out)
     for a, b in (("\\xspace", ""), ("$-$", "\u2212"), ("$^*$", "*"), ("\\,", "\u2009"), ("\\%", "%"),
                  ("~", " "), ("--", "\u2013"), ("{}", "")):
         out = out.replace(a, b)

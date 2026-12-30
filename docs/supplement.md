@@ -23,29 +23,47 @@ PF and MPC solve the same mixed-integer linear program with HiGHS through Pyomo.
 ### Rule settings
 
 - **Grid:** RB-TS production ceiling 9,000 to 12,000 RT in steps of 500, with a floor on stored cooling of 0, 2,500 or 5,000 RT h; RB-L set point 7,000 to 10,000 RT in steps of 500.
-- **Choice:** on one fold of alternate weeks, the value with the best mean saving over the flat tariff, ToU 1.3 and the grid-peak and maximum-demand charges at the low rate; then used on the other fold.
+- **Choice:** on one fold of alternate weeks, the value with the best mean saving over the flat tariff, ToU<sub>1.3</sub> and the grid-peak and maximum-demand charges at the low rate; then used on the other fold.
 - **Chosen:** ceilings of 9 500 and 10 500 RT, no floor; set points of 7 000 and 8 000 RT.
 
 ## S3. Test cases and billing
+
+### End-of-run credit
+
+- **Rate:** the cooling left in the tank at the end of a run is credited at the cheapest cost of making it during the run: the lowest slope of the chiller part-load curve at the run's coolest hour, plus pumps and towers, times the flat price (the lowest price in every tariff). This gives 0.20 to 0.28 AED per RT h.
+- **Rules:** they end the week with 1 479 (RB-TS) to 8 308 RT h (RB-P) on average; the credit adds at most 0.35 points to a rule's mean saving.
+- **MPC and SMPC:** they plan past the end of the week and, when a demand charge is billed, keep cooling for the next week's peak: MPC ends with 12 100 RT h on average under Max and 9 000 RT h under Both, against at most 440 RT h under the energy tariffs. Their end level comes from re-solving every run; the credit adds at most 0.47 points to their mean saving.
+- **PF:** not credited; an empty end is optimal for it.
+
+### Run counts
+
+- **Tariff cases:** 2 574 runs, plus 1 296 SMPC and 1 800 SUR runs, and 2 574 with the 12:00–18:00 window.
+- **Event cases:** 24 656 MPC, 24 656 SUR and 2 680 RB-E runs.
+- **All:** 64 589 runs, including the Season and sensitivity runs; 0 left cooling unmet.
+
+### Non-delivery penalty
+
+- **Rate:** per kWh short, the capacity value per kW-year divided by 24, as in Great Britain's Capacity Market (The Electricity Capacity Regulations 2014, reg. 41 and Schedule 1).
+- **Caps:** at most 200 % of the month's capacity payment and 100 % of the season's.
 
 ## S4. Full results
 
 ### Tariff cases
 
-Mean saving against the no-tank plant (% of the no-tank bill) over the 17 TMY summer weeks, by tariff, controller and day-ahead forecast error (mean of 3 seeds). SMPC was run on the flat, ToU 1.3 and demand-charge tariffs at 5–20 %; SUR on flat tariff, ToU 1.3 and GridPeak (low); –: not run.
+Mean saving against the no-tank plant (% of the no-tank bill) over the 17 TMY summer weeks, by tariff, controller and day-ahead forecast error (mean of 3 seeds). SMPC was run on the flat, ToU<sub>1.3</sub> and demand-charge tariffs at 5–20 %; –: not run.
 
 | Tariff | PF | MPC, error (%) 0 | MPC, error (%) 5 | MPC, error (%) 10 | MPC, error (%) 20 | SMPC, error (%) 5 | SMPC, error (%) 10 | SMPC, error (%) 20 | SUR, error (%) 0 | SUR, error (%) 10 | SUR, error (%) 20 | Rules (no forecast) RB-T | Rules (no forecast) RB-TS | Rules (no forecast) RB-L | Rules (no forecast) RB-P |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
 | Flat tariff | 0.01 | −0.03 | −0.04 | −0.06 | −0.11 | −0.02 | −0.04 | −0.10 | −0.04 | −0.05 | −0.06 | −0.89 | −0.67 | −0.22 | – |
-| ToU 1.1 | 0.21 | 0.15 | 0.12 | 0.10 | 0.03 | – | – | – | – | – | – | −0.26 | −0.12 | −0.21 | −0.46 |
-| ToU 1.3 | 1.34 | 1.30 | 1.26 | 1.23 | 1.15 | 1.28 | 1.24 | 1.17 | 1.15 | 1.12 | 1.09 | 0.93 | 0.92 | −0.20 | 0.74 |
-| ToU 1.5 | 2.44 | 2.40 | 2.37 | 2.33 | 2.25 | – | – | – | – | – | – | 2.05 | 1.89 | −0.18 | 1.87 |
-| GridPeak (low) | 2.49 | 2.42 | 1.24 | 0.59 | 0.07 | 2.09 | 1.66 | 0.92 | 0.94 | 0.92 | 0.92 | 1.87 | 1.10 | −0.18 | – |
-| GridPeak (high) | 4.71 | 4.64 | 2.45 | 1.26 | 0.40 | 4.05 | 3.32 | 2.00 | – | – | – | 4.13 | 2.55 | −0.15 | – |
-| MaxDemand (low) | 1.17 | 0.58 | −0.16 | −0.47 | −1.00 | 0.30 | −0.03 | −0.64 | – | – | – | −2.22 | −1.10 | −0.09 | – |
-| MaxDemand (high) | 2.25 | 1.43 | 0.02 | −0.52 | −1.40 | 0.89 | 0.30 | −0.79 | – | – | – | −3.30 | −1.45 | 0.02 | – |
-| Both (low) | 2.90 | 2.61 | 0.84 | −0.11 | −0.93 | 1.95 | 1.22 | 0.05 | – | – | – | 0.42 | 0.56 | −0.06 | – |
-| Both (high) | 5.14 | 4.78 | 1.69 | 0.09 | −1.23 | 3.67 | 2.44 | 0.50 | – | – | – | 1.34 | 1.42 | 0.05 | – |
+| ToU<sub>1.1</sub> | 0.21 | 0.15 | 0.12 | 0.10 | 0.03 | – | – | – | 0.02 | −0.01 | −0.02 | −0.26 | −0.12 | −0.21 | −0.46 |
+| ToU<sub>1.3</sub> | 1.34 | 1.30 | 1.26 | 1.23 | 1.15 | 1.28 | 1.24 | 1.17 | 1.15 | 1.12 | 1.09 | 0.93 | 0.92 | −0.20 | 0.74 |
+| ToU<sub>1.5</sub> | 2.44 | 2.40 | 2.37 | 2.33 | 2.25 | – | – | – | 2.23 | 2.20 | 2.17 | 2.05 | 1.89 | −0.18 | 1.87 |
+| Peak<sub>low</sub> | 2.49 | 2.42 | 1.24 | 0.59 | 0.07 | 2.09 | 1.66 | 0.92 | 0.94 | 0.92 | 0.92 | 1.87 | 1.10 | −0.18 | – |
+| Peak<sub>high</sub> | 4.71 | 4.64 | 2.45 | 1.26 | 0.40 | 4.05 | 3.32 | 2.00 | 2.08 | 1.88 | 1.73 | 4.13 | 2.55 | −0.15 | – |
+| Max<sub>low</sub> | 1.17 | 0.58 | −0.16 | −0.47 | −1.00 | 0.30 | −0.03 | −0.64 | 0.23 | −0.01 | −0.19 | −2.22 | −1.10 | −0.09 | – |
+| Max<sub>high</sub> | 2.25 | 1.43 | 0.02 | −0.52 | −1.40 | 0.89 | 0.30 | −0.79 | 0.78 | 0.39 | 0.05 | −3.30 | −1.45 | 0.02 | – |
+| Both<sub>low</sub> | 2.90 | 2.61 | 0.84 | −0.11 | −0.93 | 1.95 | 1.22 | 0.05 | 1.48 | 1.24 | 1.06 | 0.42 | 0.56 | −0.06 | – |
+| Both<sub>high</sub> | 5.14 | 4.78 | 1.69 | 0.09 | −1.23 | 3.67 | 2.44 | 0.50 | 2.86 | 2.43 | 2.08 | 1.34 | 1.42 | 0.05 | – |
 
 ### Demand-response events
 
@@ -64,9 +82,9 @@ Demand-response events: share of cases with no missed event hour (%) / mean extr
 
 ### Sensitivity
 
-One factor at a time: mean saving (%) over the 17 TMY weeks; MPC at 10 % forecast error (mean of 3 seeds). For the ToU 1.3 ratio rows the left block is the tariff named in the row.
+One factor at a time: mean saving (%) over the 17 TMY weeks; MPC at 10 % forecast error (mean of 3 seeds). For the ToU<sub>1.2</sub> and ToU<sub>2.0</sub> rows the left block is that tariff.
 
-| Variant | ToU 1.3 PF | ToU 1.3 MPC | ToU 1.3 RB-TS | GridPeak (low) PF | GridPeak (low) MPC | GridPeak (low) RB-TS |
+| Variant | ToU<sub>1.3</sub> PF | ToU<sub>1.3</sub> MPC | ToU<sub>1.3</sub> RB-TS | Peak<sub>low</sub> PF | Peak<sub>low</sub> MPC | Peak<sub>low</sub> RB-TS |
 |---|---|---|---|---|---|---|
 | Base case | 1.34 | 1.23 | 0.92 | 2.49 | 0.59 | 1.10 |
 | Chiller kW/RT −15 % | 1.32 | 1.22 | 0.92 | 2.48 | 0.58 | 1.10 |
@@ -85,5 +103,12 @@ One factor at a time: mean saving (%) over the 17 TMY weeks; MPC at 10 % forec
 | Window 20:00–24:00 | 1.34 | 1.23 | 0.92 | 2.49 | 0.50 | 1.06 |
 | Window 18:00–20:00 | 0.72 | 0.63 | 0.29 | 2.60 | 1.08 | 2.02 |
 | Window 17:00–23:00 | 1.61 | 1.49 | 1.07 | 2.38 | 0.39 | 0.04 |
-| ToU 1.3 ratio 1.2 | 0.76 | 0.65 | 0.41 |  |  |  |
-| ToU 1.3 ratio 2.0 | 4.91 | 4.80 | 4.06 |  |  |  |
+| ToU<sub>1.2</sub> | 0.76 | 0.65 | 0.41 |  |  |  |
+| ToU<sub>2.0</sub> | 4.91 | 4.80 | 4.06 |  |  |  |
+
+## S5. Checking the regime map
+
+- **Trees:** scikit-learn decision trees, depth 4, every leaf at least 3 % of the runs (`scripts/regime_tree.py`).
+- **Labels:** each run gets the controller that saved the most, or "idle" if none saved money; for events, the cheapest controller that missed no hour, or "none".
+- **Features:** tariff, forecast error and window length; for the sensitivity runs also round-trip efficiency and tank size; for events, weather, event length and warning.
+- **Accuracy:** on held-out weeks, two folds of alternate weeks.

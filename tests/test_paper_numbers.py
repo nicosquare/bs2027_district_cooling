@@ -9,13 +9,13 @@ from paper_numbers import md_header, to_md  # noqa: E402
 
 RES = {"set/seeds": "3", "set/winStart": "18:00", "set/winEnd": "22:00"}
 MAC = {"cPF": "PF\\xspace", "MPC": "MPC\\xspace", "winText": "\\res{set/winStart}--\\res{set/winEnd}\\xspace",
-       "tGridL": "\\textsf{GridPeak}~(low)\\xspace"}
+       "tGridL": "\\textsf{GridPeak}\\textsubscript{low}\\xspace"}
 
 
 def test_to_md_expands_macros_numbers_and_symbols():
     assert to_md("\\cPF{} at 10\\,\\% over \\winText{}", RES, MAC) == "PF at 10\u2009% over 18:00\u201322:00"
     assert to_md("$-$0.03", RES, MAC) == "\u22120.03"
-    assert to_md("\\tToUr{1.3} and \\tGridL", RES, MAC) == "ToU 1.3 and GridPeak (low)"
+    assert to_md("\\tToUr{1.3} and \\tGridL", RES, MAC) == "ToU<sub>1.3</sub> and GridPeak<sub>low</sub>"
     assert to_md("mean of \\res{set/seeds} seeds", RES, MAC) == "mean of 3 seeds"
 
 
