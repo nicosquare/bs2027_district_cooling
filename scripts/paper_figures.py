@@ -107,24 +107,45 @@ def fig1_net_load():
     save(fig, "fig1_net_load")
 
 
+def season_choice(runs: pd.DataFrame) -> pd.DataFrame:
+    """Per forecast error, the cheapest margin that misses no window hour (mean over seeds), or else the margin
+    that misses fewest. Columns z_aed and violation_hours, indexed by sigma."""
+
+    m = runs.groupby(["sigma", "margin_kw"])[["z_aed", "violation_hours"]].mean().reset_index()
+    return m.sort_values(["violation_hours", "z_aed"]).groupby("sigma").first()
+
+
 def fig2_incentive_gap():
-    p = pd.read_csv(RES / "mpc_penalty.csv")
-    p["cost"] = p.z_aed + p.penalty_aed
-    cost = p.groupby(["sigma", "peaker", "margin_kw"]).cost.mean().groupby(["sigma", "peaker"]).min().unstack()
-    pay = p.groupby("peaker").payment_aed.first().sort_values()
+    """Season cut: the plant operator's cost C per controller and forecast error (hollow: hours missed), against
+    the grid's value V. C is the energy cost only; the penalty is left to the text."""
+
+    pay = pd.read_csv(RES / "mpc_penalty.csv").groupby("peaker").payment_aed.first()
+    rule = pd.read_csv(RES / "season_rule.csv").iloc[0]
+    series = [("MPC", "MPC", season_choice(pd.read_csv(RES / "mpc_incentive_cuts.csv"))),
+              ("SUR", "Surrogate", season_choice(pd.read_csv(RES / "season_sur.csv")))]
     fig, ax = plt.subplots(figsize=(COL, 1.9), constrained_layout=True)
-    y = np.arange(len(cost))[::-1]
-    for yi, (sigma, row) in zip(y, cost.iterrows()):
-        ax.plot([row.min() / 1e3, row.max() / 1e3], [yi, yi], color=STYLE["MPC"]["color"], linewidth=3,
-                solid_capstyle="round")
-        ax.plot([pay.min() / 1e3, pay.max() / 1e3], [yi, yi], color=STYLE["RULE"]["color"], linewidth=3,
-                solid_capstyle="round")
-    ax.text(cost.values.max() / 1e3, y[0] + 0.35, "operator's cost $Z$", color=INK, ha="center", va="bottom")
-    ax.text(np.sqrt(pay.min() * pay.max()) / 1e3, y[0] + 0.35, "grid's value $Y$", color=INK, ha="center",
-            va="bottom")
+    y = {s: k for k, s in enumerate(SIGMAS[::-1])}
+    ax.axvspan(pay.min() / 1e3, pay.max() / 1e3, color=GRID, linewidth=0)
+    ax.text(np.sqrt(pay.min() * pay.max()) / 1e3, len(SIGMAS) - 0.55, "grid's\nvalue $V$", color=INK, ha="center",
+            va="bottom", fontsize=7)
+    handles = []
+    for (key, label, d), dy in zip(series, (0.12, -0.12)):
+        st = STYLE[key]
+        for sigma, row in d.iterrows():
+            ax.plot(row.z_aed / 1e3, y[sigma] + dy, marker=st["marker"], color=st["color"], linestyle="",
+                    markersize=4.5, markerfacecolor=st["color"] if row.violation_hours == 0 else "white")
+        handles.append(plt.Line2D([], [], color=st["color"], marker=st["marker"], linestyle="", label=label))
+    assert rule.violation_hours == 0
+    ax.axvline(rule.z_aed / 1e3, color=STYLE["RULE"]["color"], linewidth=1.2)
+    handles.append(plt.Line2D([], [], color=STYLE["RULE"]["color"], label="RB-E"))
+    handles.append(plt.Line2D([], [], color=MUTED, marker="o", markerfacecolor="white", linestyle="",
+                              label="hours missed"))
     ax.set_xscale("log")
-    ax.set(yticks=y, yticklabels=[f"{s:.0%}" for s in cost.index], ylabel="forecast error",
-           xlabel="thousand AED per year (log scale)", ylim=(y[-1] - 0.5, y[0] + 0.9), xlim=(15, 2000))
+    ax.set(yticks=list(y.values()), yticklabels=[f"{s:.0%}" for s in y], ylabel="forecast error",
+           xlabel="$C$ and $V$, thousand AED per season (log scale)",
+           ylim=(-0.5, len(SIGMAS) + 0.4), xlim=(15, 2000))
+    fig.legend(handles=handles, ncol=4, loc="outside upper center", handletextpad=0.3, columnspacing=0.8,
+               fontsize=7)
     grid(ax)
     save(fig, "fig2_incentive_gap")
 
