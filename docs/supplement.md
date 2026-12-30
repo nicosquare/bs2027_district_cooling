@@ -67,7 +67,7 @@ Mean saving against the no-tank plant (% of the no-tank bill) over the 17 TMY su
 
 ### Demand-response events
 
-Demand-response events: share of cases with no missed event hour (%) / mean extra cost per case (AED). Cut 1.5 MW below the no-tank plant over 18:00–22:00. RB-E and MPC with an exact forecast at 0 margin; MPC and SUR with forecast error at the margin chosen on the other fold of weeks (smallest margin with no missed hour in 95 % of the ordinary cases; the margins table); heat cases never used for the choice.
+Demand-response events: share of cases with no missed event hour (%) / mean extra cost per case (AED). Cut 1.5 MW below the no-tank plant over 18:00–22:00. RB-E and MPC with an exact forecast at 0 margin; MPC and SUR with forecast error at the margin chosen on the other fold of weeks (smallest margin with no missed hour in 95 % of the ordinary cases); heat cases never used for the choice.
 
 | Case | Warning | RB-E | MPC 0 % | MPC 10 % | SUR 10 % | MPC 20 % | SUR 20 % |
 |---|---|---|---|---|---|---|---|
@@ -112,3 +112,21 @@ One factor at a time: mean saving (%) over the 17 TMY weeks; MPC at 10 % forec
 - **Labels:** each run gets the controller that saved the most, or "idle" if none saved money; for events, the cheapest controller that missed no hour, or "none".
 - **Features:** tariff, forecast error and window length; for the sensitivity runs also round-trip efficiency and tank size; for events, weather, event length and warning.
 - **Accuracy:** on held-out weeks, two folds of alternate weeks.
+  Tariff runs 72 % (most common label 39 %), sensitivity runs 75 % (47 %), event runs 68 % (59 %).
+- **Drawings:** `scripts/regime_tree.py` writes the three fitted trees as TikZ (`paper/figures/fig6b_*.tex`).
+
+### Where the built map and the fitted trees agree
+
+- Both put the price signal first.
+- Under the flat tariff the fitted tree labels the tank idle, as the built map does.
+- Under the maximum-demand charge alone it picks SMPC, but in fewer than half of that leaf's runs; the built map leaves this tariff out, because no controller keeps much of its saving under forecast error.
+- Under time-of-use both choose a predictive controller; the fitted tree prefers SMPC at ratio 1.3, where it saves slightly more than MPC (1.24 against 1.23 % at 10 % error), a difference too small to matter in practice.
+
+### Where they differ
+
+1. The built map says "MPC if the round trip is at least 0.8". The fitted sensitivity tree does not split time-of-use on the round trip: its leaf pools 0.8, where MPC saves money in 100 % of the runs, with 0.7, where it does in 0 %. It splits on the round trip (at 0.85) only under the peak-window charge.
+2. Under the peak-window charge the built map switches from SMPC to the timed rule at 10 % error; the fitted tree switches later, because its leaf pools that charge with the combined charge, where SMPC still wins 45 % of the runs at 10 % error. For the peak-window charge alone, SMPC wins 66 % of the runs at 5 % error, and the rules win 77 % at 10 % and 96 % at 20 %. The fitted split point moved between 8 and 15 % as we changed how runs are scored (end-of-run credit, rule settings chosen out of sample), so we read it as a range.
+3. The fitted tree also splits the peak-window charge on window length, which the built map only notes: with a 6 h window no controller is reliable under forecast error.
+4. For events the fitted tree prefers SUR wherever there is forecast error, except a heat wave with a 6 h warning, where it finds no reliable controller (6 % of the runs). The built map prefers RB-E for day-ahead warnings. The fitted tree labels each run with the cheapest controller that happened to deliver, so SUR wins wherever its smaller margin sufficed, and RB-E is the cheapest reliable controller in only 8 % of the runs; the built map asks which controller delivers reliably, and only RB-E did so in every day-ahead case, including the heat weeks.
+
+The paper keeps the built map as its summary and the trees as a check: a fitted tree is reproducible but pools cases a reader would keep apart; the built map is readable but reflects our reading.
