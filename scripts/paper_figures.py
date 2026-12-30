@@ -151,40 +151,7 @@ def fig7_complexity():
     save(fig, "fig7_complexity")
 
 
-def fig8_tornado():
-    """MPC at 10 % error, ToU 1.3: saving in each one-factor variant against the base case."""
-
-    base = tmy("comparison")
-    ref = base[(base.tariff == "tou_1.3") & (base.controller == "MPC") & (base.sigma == 0.1)].saving_pct.mean()
-    pairs = [("Round-trip efficiency 0.8 / 0.7", "tank.round_trip_efficiency_0.8", "tank.round_trip_efficiency_0.7"),
-             ("Tank 7,500 / 22,500 RT h", "tank.capacity_rth_7500", "tank.capacity_rth_22500"),
-             ("Design peak 9,350 / 11,550 RT", "load.peak_rt_9350", "load.peak_rt_11550"),
-             ("Window 2 h / 6 h", "window_18-20", "window_17-23"),
-             ("Tank loss 0.04 / 0.16 \\%/h", "tank.loss_per_hour_0.0004", "tank.loss_per_hour_0.0016"),
-             ("Chiller kW/RT $\\pm$15 \\%", "chillers.rated_kw_per_rt_0.476", "chillers.rated_kw_per_rt_0.644"),
-             ("Auxiliary kW/RT $\\pm$15 \\%", "auxiliaries.kw_per_rt_0.1275", "auxiliaries.kw_per_rt_0.1725")]
-
-    def value(variant):
-        s = pd.read_csv(RES / f"sensitivity_{variant}_summary.csv")
-        return s[(s.tariff == "tou_1.3") & (s.controller == "MPC")].saving_pct_mean.iloc[0]
-
-    fig, ax = plt.subplots(figsize=(COL, 2.0), constrained_layout=True)
-    for i, (label, lo, hi) in enumerate(pairs[::-1]):
-        for variant, color in ((lo, STYLE["MPC"]["color"]), (hi, STYLE["RULE"]["color"])):
-            v = value(variant)
-            ax.barh(i, v - ref, left=ref, color=color, height=0.6)
-    ax.axvline(ref, color=INK, linewidth=0.8)
-    ax.set(yticks=range(len(pairs)), yticklabels=[p[0] for p in pairs[::-1]],
-           xlabel="MPC saving (\\%)")
-    ax.text(ref, len(pairs) - 0.4, f"base {ref:.2f}", ha="center", va="bottom", color=INK)
-    handles = [plt.Rectangle((0, 0), 1, 1, color=STYLE[k]["color"]) for k in ("MPC", "RULE")]
-    ax.legend(handles, ["first value", "second value"], loc="lower left", fontsize=7)
-    grid(ax)
-    save(fig, "fig8_tornado")
-
-
-FIGURES = {1: fig1_net_load, 3: fig3_week, 7: fig7_complexity,
-           8: fig8_tornado}
+FIGURES = {1: fig1_net_load, 3: fig3_week, 7: fig7_complexity}
 
 
 def main() -> None:
