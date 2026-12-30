@@ -299,33 +299,6 @@ def comparison() -> dict:
     return {"means": m, "pf": pf}
 
 
-def measures_table() -> None:
-    """Other measures at 10 % error (rules: no forecast), ToU 1.3 and grid-peak low, TMY means."""
-
-    rows = pd.concat([tmy("comparison"), tmy("comparison_smpc"), tmy("comparison_sur")])
-    order = [("PF", 0.0), ("MPC", 0.1), ("SMPC", 0.1), ("SUR", 0.1), ("RB-T", 0.0), ("RB-TS", 0.0), ("RB-L", 0.0),
-             ("RB-P", 0.0)]
-    body = []
-    for tariff, label in (("tou_1.3", "\\tToU"), (f"grid_peak|{LOW}", "\\tGridL")):
-        body.append(f"\\multicolumn{{7}}{{l}}{{\\textit{{{label}}}}} \\\\")
-        d = rows[rows.tariff == tariff]
-        for ctl, sigma in order:
-            x = d[(d.controller == ctl) & (d.sigma == sigma)]
-            if x.empty:
-                continue
-            body.append(" & ".join([
-                f"\\c{ctl.replace('-', '')}", fmt(x.saving_pct.mean(), 2), fmt(x.kwh_per_rth.mean(), 3),
-                fmt((x.base_window_peak_kw - x.window_peak_kw).mean(), 0), fmt(x.cycles.mean(), 2),
-                fmt(x.unmet_rth.sum(), 0), fmt(x.seconds.mean(), 1)]) + " \\\\")
-    write_table("tab07-measures", "Measures of performance per controller (\\nWeeks{} \\TMY weeks; \\MPC, "
-                "\\cSMPC{} and \\cSUR{} at 10\\,\\% forecast error, mean of \\res{set/seeds} seeds; rules and "
-                "\\cPF{} use no forecast). Window cut: no-tank minus controller peak in \\winText{} (kW). "
-                "Cycles: discharged cooling over tank capacity per week. Runtime: wall-clock seconds per "
-                "9-day run.", "tab:measures",
-                "lrrrrrr", "Controller & \\mSaving{} (\\%) & \\mKwRt{} & Window cut (kW) & \\mCycles{} & "
-                "\\mUnmet{} (\\RTh) & \\mRuntime{} (s)", body, wide=True)
-
-
 def comparison_table(means) -> None:
     m, pf = means["means"], means["pf"]
     tariffs = ["flat", "tou_1.1", "tou_1.3", "tou_1.5", f"grid_peak|{LOW}", f"grid_peak|{HIGH}", f"own_peak|{LOW}",
@@ -784,7 +757,6 @@ def main() -> None:
     experiment_a()
     means = comparison()
     comparison_table(means)
-    measures_table()
     events()
     end_credit()
     rule_settings()
