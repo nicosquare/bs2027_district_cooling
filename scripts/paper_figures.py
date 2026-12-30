@@ -125,33 +125,7 @@ def fig3_week():
     save(fig, "fig3_week")
 
 
-def fig7_complexity():
-    """Mean runtime per hourly decision against the share of the perfect-forecast saving (ToU 1.3, 10 % error)."""
-
-    tariff, sigma, hours = "tou_1.3", 0.1, 24 * 9
-    base = tmy("comparison")
-    d = base[base.tariff == tariff]
-    pf = d[d.controller == "PF"].saving_pct.mean()
-    points = {"Perfect forecast": (d[d.controller == "PF"].seconds.mean() / hours, 1.0, "PF")}
-    for ctl, frame, style in (("MPC", d, "MPC"), ("SMPC", tmy("comparison_smpc"), "SMPC"),
-                              ("SUR", tmy("comparison_sur"), "SUR")):
-        x = frame[(frame.tariff == tariff) & (frame.controller == ctl) & (frame.sigma == sigma)]
-        points[STYLE[style]["label"]] = (x.seconds.mean() / hours, x.saving_pct.mean() / pf, style)
-    rb = d[d.controller == "RB-TS"]
-    points["Rule (RB-TS)"] = (1e-5, rb.saving_pct.mean() / pf, "RULE")  # rules: under 0.1 ms, drawn at 10 us
-    fig, ax = plt.subplots(figsize=(COL, 1.9), constrained_layout=True)
-    for label, (sec, share, style) in points.items():
-        st = STYLE[style]
-        ax.plot(sec, share * 100, marker=st["marker"] or "o", color=st["color"], linestyle="", markersize=5)
-        ax.annotate(label, (sec, share * 100), xytext=(4, -3), textcoords="offset points", color=INK)
-    ax.set_xscale("log")
-    ax.set(xlabel="computing time per hourly decision (s)", ylabel="share of PF saving (\\%)", xlim=(5e-6, 50),
-           ylim=(0, 110))
-    grid(ax)
-    save(fig, "fig7_complexity")
-
-
-FIGURES = {1: fig1_net_load, 3: fig3_week, 7: fig7_complexity}
+FIGURES = {1: fig1_net_load, 3: fig3_week}
 
 
 def main() -> None:
