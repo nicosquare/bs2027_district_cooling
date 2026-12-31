@@ -109,9 +109,8 @@ def fig3_week():
     the dashed line is the billed peak (the week's highest window hour)."""
     t = np.load(TRACES)
     h = np.arange(25)                                   # hour 24 repeats the next day's 0:00 so each line reaches 24
-    series = [("PF_0", "PF", "PF"), ("MPC_0.1", "MPC", "MPC, 10\\% error"), ("SMPC_0.1", "SMPC", "SMPC, 10\\% error"),
-              ("SUR_0.1", "SUR", "SUR, 10\\% error"), ("RB-T_0", "RULE", "RB-T")]
-    fig, axes = plt.subplots(2, len(series), figsize=(FULL, 2.3), sharex=True, sharey="row", constrained_layout=True)
+    series = [("MPC_0.1", "MPC", "MPC, 10\\% error"), ("RB-T_0", "RULE", "RB-T")]  # the contrast the text uses
+    fig, axes = plt.subplots(2, len(series), figsize=(COL, 2.2), sharex=True, sharey="row", constrained_layout=True)
 
     def days(v):
         v = np.append(v, v[-1])
@@ -131,8 +130,8 @@ def fig3_week():
             ax.plot(h, v.mean(0), color=col, linewidth=1.0)
         billed = max(kw[24 * d + 18:24 * d + 22].max() for d in range(7))
         ax_p.axhline(billed, color=INK, linewidth=0.6, linestyle="--")
-        if c == 0:
-            ax_p.text(0.5, billed - 0.15, "Billed peak", color=INK, fontsize=7, va="top")
+        if key == "RB-T_0":                             # below the line, where RB-T's curve leaves room
+            ax_p.text(7, billed - 0.15, "Billed peak", color=INK, fontsize=7, va="top")
         ax_p.set_title(f"{title} ({float(t[key + '_saving']):.2f}\\%)", color=INK)
         ax_s.set(xticks=[0, 6, 12, 18, 24], xlim=(0, 24))
     axes[0, 0].set_ylabel("Power (MW)")
@@ -141,7 +140,36 @@ def fig3_week():
     save(fig, "fig3_week")
 
 
-FIGURES = {1: fig1_net_load, 3: fig3_week}
+def fig4_savings():
+    """Table 4 as small multiples: mean saving against forecast error for the predictive controllers, one panel per
+    demand signal (high rates), with PF (dashed) and RB-T (dotted, no forecast) as horizontal references."""
+    d = pd.concat([tmy("comparison"), tmy("comparison_smpc"), tmy("comparison_sur")])
+    m = d.groupby(["tariff", "controller", "sigma"]).saving_pct.mean()
+    hi = "EIA CT aeroderivative"
+    panels = [("tou_1.3", "ToU$_{1.3}$"), (f"grid_peak|{hi}", "Peak$_{\\mathrm{high}}$"),
+              (f"own_peak|{hi}", "Max$_{\\mathrm{high}}$"), (f"both|{hi}", "Both$_{\\mathrm{high}}$")]
+    fig, axes = plt.subplots(2, 2, figsize=(COL, 2.6), sharex=True, constrained_layout=True)
+    for ax, (tariff, title) in zip(axes.flat, panels):
+        grid(ax)
+        ax.axhline(m[(tariff, "PF", 0.0)], color=INK, linewidth=0.8, linestyle="--")
+        ax.axhline(m[(tariff, "RB-T", 0.0)], color=MUTED, linewidth=1.4, linestyle=":")
+        ax.axhline(0, color=MUTED, linewidth=0.5)
+        for ctl in ("MPC", "SMPC", "SUR"):
+            v = m.xs((tariff, ctl), level=("tariff", "controller"))
+            st = STYLE[ctl]
+            ax.plot(100 * v.index, v.values, color=st["color"], marker=st["marker"], label=st["label"])
+        ax.set_title(title, color=INK, pad=2)
+        ax.set(xticks=[0, 5, 10, 20], xlim=(-1, 21))
+    axes[0, 0].plot([], [], color=INK, linewidth=0.8, linestyle="--", label="Perfect forecast")
+    axes[0, 0].plot([], [], color=MUTED, linewidth=1.4, linestyle=":", label="RB-T")
+    fig.legend(*axes[0, 0].get_legend_handles_labels(), loc="outside upper center", ncol=3, fontsize=7,
+               handlelength=1.6, columnspacing=1.0)
+    fig.supylabel("Saving (\\%)", fontsize=8, color=INK)
+    fig.supxlabel("Day-ahead forecast error (\\%)", fontsize=8, color=INK)
+    save(fig, "fig4_savings")
+
+
+FIGURES = {1: fig1_net_load, 3: fig3_week, 4: fig4_savings}
 
 
 def main() -> None:
