@@ -394,7 +394,7 @@ def events() -> None:
     head = "Case & Notice & \\cRBE & \\MPC{}\\,0 & \\MPC{}\\,10 & \\cSUR{}\\,10 & \\MPC{}\\,20 & \\cSUR{}\\,20"
     write_table("tab05-events", "Demand-response events: share of cases with no \\mMissed{} (\\%) / mean "
                 "\\mExtraCost{} per case (1000\\,AED), by forecast error (\\%). \\cRBE{} and \\MPC{}\\,0 plan "
-                "with no margin, the others with the margin chosen in advance.", "tab:events", "llrrrrrr", head, body)
+                "with no margin, the others with the chosen margin.", "tab:events", "llrrrrrr", head, body)
     h6 = a[(a.weather == "heat") & (a.notice_h == 6)]
     for n in (1, 3):
         g = h6[h6.event_days == n].groupby(["controller", "sigma", "margin_kw"]).ok.mean()

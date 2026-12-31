@@ -77,7 +77,7 @@ Mean saving against the no-tank plant (% of the no-tank bill) over the 17 TMY su
 
 ### Demand-response events
 
-Demand-response events: share of cases with no missed event hour (%) / mean extra cost per case (1000 AED), by forecast error (%). RB-E and MPC 0 plan with no margin, the others with the margin chosen in advance.
+Demand-response events: share of cases with no missed event hour (%) / mean extra cost per case (1000 AED), by forecast error (%). RB-E and MPC 0 plan with no margin, the others with the chosen margin.
 
 | Case | Notice | RB-E | MPC 0 | MPC 10 | SUR 10 | MPC 20 | SUR 20 |
 |---|---|---|---|---|---|---|---|
