@@ -369,8 +369,8 @@ def events() -> None:
     cols = [("RB-E", 0.0, 0.0, "rule"), ("MPC", 0.0, 0.0, "mpc0"), ("MPC", 0.1, None, "mpc10"),
             ("SUR", 0.1, None, "sur10"), ("MPC", 0.2, None, "mpc20"), ("SUR", 0.2, None, "sur20")]
     body, costs = [], {}
-    labels = {("tmy", 1): "Ordinary, 1 day", ("tmy", 3): "Ordinary, 3 days", ("heat", 1): "Heat wave, 1 day",
-              ("heat", 3): "Heat wave, 3 days"}
+    labels = {("tmy", 1): "Ordinary, 1\\,d", ("tmy", 3): "Ordinary, 3\\,d", ("heat", 1): "Heat, 1\\,d",
+              ("heat", 3): "Heat, 3\\,d"}
     for (w, n), label in labels.items():
         for notice in (24, 6):
             cells = [label if notice == 24 else "", f"{notice}\\,h"]
@@ -385,18 +385,16 @@ def events() -> None:
                 define(f"B/{key}/{w}/{n}/{notice}/rebound", x.rebound_kw.mean(), 0,
                        "mean of the largest kW above the no-tank plant after the last event")
                 define(f"B/{key}/{w}/{n}/{notice}/short", x.shortfall_kwh.mean(), 0, "mean shortfall, kWh per case")
-                cells.append(f"{fmt(ok, 0)} / {fmt(cost, 0)}")
+                cells.append(f"{fmt(ok, 0)}/{cost / 1000:.2f}")  # thousand AED, so the table fits one column
             body.append(" & ".join(cells) + " \\\\")
     for key in ("mpc10", "sur10"):  # ordinary weeks, day-ahead: share of the rule's extra cost
         r = [100 * costs[(key, "tmy", n, 24)] / costs[("rule", "tmy", n, 24)] for n in (1, 3)]
         define(f"B/costShare/{key}/min", min(r), 0, "extra cost / RB-E extra cost, ordinary weeks, 24 h, percent")
         define(f"B/costShare/{key}/max", max(r), 0, "extra cost / RB-E extra cost, ordinary weeks, 24 h, percent")
-    head = ("Case & Warning & \\cRBE & \\MPC{} 0\\,\\% & \\MPC{} 10\\,\\% & \\cSUR{} 10\\,\\% & \\MPC{} 20\\,\\% & "
-            "\\cSUR{} 20\\,\\%")
+    head = "Case & Notice & \\cRBE & \\MPC{}\\,0 & \\MPC{}\\,10 & \\cSUR{}\\,10 & \\MPC{}\\,20 & \\cSUR{}\\,20"
     write_table("tab05-events", "Demand-response events: share of cases with no \\mMissed{} (\\%) / mean "
-                "\\mExtraCost{} per case (AED). Cut \\res{set/cutMW}\\,MW below the no-tank plant over "
-                "\\winText{}. \\cRBE{} and \\MPC{} with an exact forecast plan with no margin; \\MPC{} and \\cSUR{} "
-                "with forecast error use the margin chosen in advance.", "tab:events", "llrrrrrr", head, body, wide=True)
+                "\\mExtraCost{} per case (1000\\,AED), by forecast error (\\%). \\cRBE{} and \\MPC{}\\,0 plan "
+                "with no margin, the others with the margin chosen in advance.", "tab:events", "llrrrrrr", head, body)
     h6 = a[(a.weather == "heat") & (a.notice_h == 6)]
     for n in (1, 3):
         g = h6[h6.event_days == n].groupby(["controller", "sigma", "margin_kw"]).ok.mean()
