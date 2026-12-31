@@ -7,7 +7,7 @@ import tomllib
 
 import numpy as np
 
-from open_energy_lab.district_cooling import (
+from dclib.district_cooling import (
     Auxiliaries,
     ChillerGroup,
     Plant,

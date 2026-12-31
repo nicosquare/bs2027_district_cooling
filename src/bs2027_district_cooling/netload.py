@@ -14,7 +14,7 @@ from pathlib import Path
 
 import numpy as np
 
-from open_energy_lab.weather import load_or_fetch_tmy_dataset
+from dclib.weather import load_or_fetch_tmy_dataset
 
 from .inputs import DUBAI_LATITUDE, DUBAI_LONGITUDE, DUBAI_TIMEZONE
 

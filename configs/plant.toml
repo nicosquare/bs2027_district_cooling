@@ -2,7 +2,7 @@
 # source; PROVISIONAL marks a value chosen without a source, to be reviewed.
 
 [location]
-# Dubai, PVGIS TMY via Open Energy Lab (cached in data/dubai_tmy.json, not tracked).
+# Dubai, PVGIS TMY via the dclib weather module (cached in data/dubai_tmy.json, not tracked).
 latitude = 25.20
 longitude = 55.27
 timezone = "Asia/Dubai"

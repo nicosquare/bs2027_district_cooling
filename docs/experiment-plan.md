@@ -6,8 +6,8 @@ not reported as findings.
 
 ## Rules
 
-1. **Frozen code.** Final runs start only after the OEL and study code are
-   merged. Each results folder records the OEL and study commit hashes. A
+1. **Frozen code.** Final runs start only after the the library and study code are
+   merged. Each results folder records the the library and study commit hashes. A
    code change after that means rerunning every affected experiment.
 2. **Plan before runs.** Every case, seed and range below goes into
    `configs/scenarios.toml` before any final run (spec: "Seeds and scenario
@@ -63,7 +63,7 @@ warning time matter?
   forecast, 2,420 runs): idle until the warning, then charge at 3,000 RT;
   in event hours discharge the least that holds the plant at the cap minus
   the margin, judged on the hour's measured load. `--rule`.
-- Surrogate (17 December, OEL #85): gradient-boosted trees imitating MPC with
+- Surrogate (17 December, library): gradient-boosted trees imitating MPC with
   an exact forecast on every TMY case, warning and margin (about 2,400 runs),
   with event features (hours to the next announced event hour, in-event flag,
   cut + margin); two folds by alternate weeks of the first event day. Tested
@@ -94,7 +94,7 @@ under which conditions is a simple rule enough?
   compare structures, not actual bills. The CPUC decision on SCE's rates
   (D.22-08-001) and Oman's tariff are cited for the structures only.
 - MPC handles demand charges from the peak metered so far in each billing
-  period (OEL #78). Each scored week is its own billing period, at the
+  period (library). Each scored week is its own billing period, at the
   monthly rate x 7 x 12 / 365 (PROVISIONAL, 14 December).
 - Set-up decided 14 December (`configs/scenarios.toml` [comparison]): weeks
   start 1 June (17 weeks) plus the heat week, 2 warm-up days from an empty
@@ -119,7 +119,7 @@ under which conditions is a simple rule enough?
   other weeks, then the roles are swapped (two folds), so every week is
   tested once by a model that never saw it.
 - Surrogate set-up (decided 16 December; `configs/scenarios.toml`
-  [surrogate], OEL #84): gradient-boosted trees imitating MPC with an exact
+  [surrogate], library): gradient-boosted trees imitating MPC with an exact
   forecast; flat, time-of-use 1.3 and the grid-peak charge at the low rate;
   TMY weeks only; tested on the same forecasts (0-20 %, 3 seeds) as MPC, with
   the rules' chiller staging (510 runs). `--train-surrogate`, then

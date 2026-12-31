@@ -1,7 +1,6 @@
 # BS2027 study spec: control of district-cooling thermal storage
 
-Draft 2026-12-06. Full paper due **15 January 2027**. Source plan:
-`oel/papers/oel-bs2027-eenergy2027-publication-strategy.md` (BS2027 section).
+Draft 2026-12-06. Full paper due **15 January 2027**.
 
 ## Question
 
@@ -9,7 +8,7 @@ Under which cooling-load, price, forecast and storage conditions do predictive
 policies beat threshold control of a district-cooling plant with chilled-water
 storage? "No material benefit" is a valid result.
 
-## What OEL already has
+## What the library already has
 
 - Weather: PVGIS TMY fetch with a local cache (`weather.tmy`), seeded weather
   sampling, cloud-event overlays.
@@ -124,13 +123,13 @@ work. Negative prices do not occur under UAE tariffs and are out of scope.
 
 ## Code split
 
-OEL (`oel/`, branch `feature/district-cooling`, one PR per item, tested):
+Library (`src/dclib/`, tested):
 
-- `open_energy_lab/district_cooling/plant.py`: chiller group, tank,
+- `dclib/district_cooling/plant.py`: chiller group, tank,
   auxiliaries, one-step transition and full replay.
-- `open_energy_lab/district_cooling/controllers.py`: rule-based family, MILP
+- `dclib/district_cooling/controllers.py`: rule-based family, MILP
   (perfect forecast and MPC share one Pyomo model), forecast-error model.
-- `open_energy_lab/district_cooling/metrics.py`: the metrics above.
+- `dclib/district_cooling/metrics.py`: the metrics above.
 - A helper to scale a weather-driven RT profile to a design peak.
 
 This repo:
@@ -143,7 +142,7 @@ This repo:
 
 | By | Deliverable |
 |---|---|
-| 13 Dec | Plant + tank + replay + metrics in OEL (PR 1); Dubai demand profile |
+| 13 Dec | Plant + tank + replay + metrics in the library (PR 1); Dubai demand profile |
 | 20 Dec | Rule-based family and perfect-forecast MILP (PR 2); scenario 1-2 results |
 | 27 Dec | MPC with forecast error (PR 3); all scenarios |
 | 3 Jan | Surrogate policy (PR 4); evaluated on held-out weeks |
@@ -239,10 +238,10 @@ solve and 4 solves in parallel on the shared server.
      for Abu Dhabi, used to check the chiller curve).
    - Still open: whether the PNNL prototype office and apartment schedules
      are citable as published; otherwise a plain daily-swing parameter
-     replaces the two-schedule mix. A building-mix module in OEL is
+     replaces the two-schedule mix. A building-mix module in the library is
      optional, after PR 3.
 8. Wet-bulb: from TMY dry-bulb and relative humidity with
-   [Stull 2011](https://doi.org/10.1175/JAMC-D-11-0143.1), added to OEL in
+   [Stull 2011](https://doi.org/10.1175/JAMC-D-11-0143.1), added to the library in
    a small PR. Condenser water = wet-bulb + cooling-tower approach is an
    assumption that still needs a source for the approach value.
 
@@ -252,7 +251,7 @@ Values and their sources live in `configs/plant.toml`; results in
 `notebooks/dubai_inputs.ipynb`.
 
 9. Inputs as built on `feature/dubai-inputs`:
-   - Weather: PVGIS 5.3 TMY for Dubai (25.20 N, 55.27 E) through OEL,
+   - Weather: PVGIS 5.3 TMY for Dubai (25.20 N, 55.27 E) through the library,
      rotated from UTC to local clock hours; humidity 7-100 %, inside Stull's
      fit range.
    - Load: the two-schedule mix of decision 7 is replaced by a plain

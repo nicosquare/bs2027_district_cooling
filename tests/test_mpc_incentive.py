@@ -6,7 +6,7 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 from mpc_incentive import best_staging, clipped_errors, season_jobs  # noqa: E402
 
-from open_energy_lab.district_cooling import Auxiliaries, ChillerGroup, Plant, Tank, replay
+from dclib.district_cooling import Auxiliaries, ChillerGroup, Plant, Tank, replay
 
 
 def test_clipped_errors_never_forecast_above_the_peak() -> None:

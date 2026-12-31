@@ -1,7 +1,7 @@
 import numpy as np
 import pytest
 
-from open_energy_lab.district_cooling import eir_temperature_factor, wet_bulb_stull
+from dclib.district_cooling import eir_temperature_factor, wet_bulb_stull
 from bs2027_district_cooling.inputs import (
     Weather,
     calibrate_load,

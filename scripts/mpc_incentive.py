@@ -23,7 +23,7 @@ import tomllib
 
 import numpy as np
 
-from open_energy_lab.district_cooling import forecast_error, mpc, replay
+from dclib.district_cooling import forecast_error, mpc, replay
 from bs2027_district_cooling.incentive import energy_cost, tou_price, window_mask
 from bs2027_district_cooling.inputs import cooling_load_rt, load_weather
 from bs2027_district_cooling.plant import build_plant, load_config, temperature_factor
@@ -93,7 +93,7 @@ def season_controller(cfg, sc, load, factor, hour, in_window, flat, base_kw, kin
 
     from controller_comparison import staged  # these modules import this one, so imported late
     from mpc_events import doy, event_model, event_rule
-    from open_energy_lab.district_cooling import SurrogateInputs, surrogate_policy
+    from dclib.district_cooling import SurrogateInputs, surrogate_policy
 
     lo, hi = cfg["incentive"]["peak_window_h"]
     cut, notice, plant = sc["season"]["firm_cut_kw"], 24, build_plant(cfg)

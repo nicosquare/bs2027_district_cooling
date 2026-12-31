@@ -16,7 +16,7 @@ import urllib.request
 
 import numpy as np
 
-from open_energy_lab.district_cooling import wet_bulb_stull
+from dclib.district_cooling import wet_bulb_stull
 
 STATION = "41194099999"  # Dubai International
 ISD_URL = "https://www.ncei.noaa.gov/access/services/data/v1"

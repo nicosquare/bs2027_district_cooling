@@ -1,7 +1,7 @@
 # Scenarios and seeds (docs/spec.md, "Seeds and scenario files are written before any policy runs").
 
 [forecast]
-# Multiplicative AR(1) load-forecast error (OEL district_cooling.forecast_error); prices and weather known.
+# Multiplicative AR(1) load-forecast error (dclib district_cooling.forecast_error); prices and weather known.
 # Levels: std of the error 24 h ahead (spec, forecasts). rho 0.95 per hour: PROVISIONAL (no Dubai
 # district-cooling forecast data; gives a smooth error that grows with lead time).
 sigma_at_24h = [0.0, 0.05, 0.10, 0.20]

@@ -13,8 +13,8 @@ from pathlib import Path
 
 import numpy as np
 
-import open_energy_lab.district_cooling.controllers as controllers
-from open_energy_lab.district_cooling import replay
+import dclib.district_cooling.controllers as controllers
+from dclib.district_cooling import replay
 from bs2027_district_cooling.plant import build_plant
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))

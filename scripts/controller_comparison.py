@@ -26,7 +26,7 @@ import time
 import numpy as np
 import pandas as pd
 
-from open_energy_lab.district_cooling import (
+from dclib.district_cooling import (
     SurrogateInputs, fit_surrogate, load_limiting, mpc, perfect_forecast, price_threshold, replay, scenario_mpc,
     surrogate_dataset, surrogate_policy, time_only, time_soc,
 )

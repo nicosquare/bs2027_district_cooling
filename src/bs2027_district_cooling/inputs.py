@@ -1,6 +1,6 @@
 """Dubai weather and the district cooling-load model (spec decision 7).
 
-Weather: PVGIS TMY through Open Energy Lab, wet-bulb from Stull's fit.
+Weather: PVGIS TMY through dclib.weather, wet-bulb from Stull's fit.
 Load: weather driver (dry-bulb above the indoor set point plus wet-bulb above the indoor
 wet-bulb), plus a constant base, with the within-day swing scaled around each day's mean;
 base and swing are calibrated to an annual and a daily load factor, then the profile is
@@ -16,8 +16,8 @@ from pathlib import Path
 import numpy as np
 from scipy.optimize import brentq
 
-from open_energy_lab.district_cooling import scale_to_peak, wet_bulb_stull
-from open_energy_lab.weather import load_or_fetch_tmy_dataset
+from dclib.district_cooling import scale_to_peak, wet_bulb_stull
+from dclib.weather import load_or_fetch_tmy_dataset
 
 DUBAI_LATITUDE, DUBAI_LONGITUDE, DUBAI_TIMEZONE = 25.20, 55.27, "Asia/Dubai"
 SUMMER_MONTHS = (6, 7, 8, 9)

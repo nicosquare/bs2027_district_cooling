@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import numpy as np
 
-from open_energy_lab.district_cooling import perfect_forecast
+from dclib.district_cooling import perfect_forecast
 
 
 def capital_recovery_factor(rate: float, years: int) -> float:

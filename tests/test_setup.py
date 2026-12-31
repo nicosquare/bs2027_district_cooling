@@ -1,4 +1,4 @@
-def test_package_and_oel_import():
-    import open_energy_lab
+def test_package_and_library_import():
+    import dclib
     import bs2027_district_cooling  # noqa: F401
-    assert open_energy_lab.__name__ == "open_energy_lab"
+    assert dclib.__name__ == "dclib"

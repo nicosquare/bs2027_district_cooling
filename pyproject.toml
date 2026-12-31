@@ -10,8 +10,14 @@ readme = "README.md"
 requires-python = ">=3.12,<3.13"
 license = { file = "LICENSE" }
 dependencies = [
-    "open-energy-lab[learn]",
+    "highspy==1.15.1",
+    "numpy",
+    "pandas",
+    "pvlib",
+    "pyomo==6.10.1",
+    "scikit-learn>=1.5",
     "scipy>=1.13",
+    "timezonefinder",
 ]
 
 [dependency-groups]
@@ -22,11 +28,8 @@ notebook = [
     "matplotlib>=3.10,<4",
 ]
 
-[tool.uv.sources]
-open-energy-lab = { path = "oel", editable = true }
-
 [tool.hatch.build.targets.wheel]
-packages = ["src/bs2027_district_cooling"]
+packages = ["src/bs2027_district_cooling", "src/dclib"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

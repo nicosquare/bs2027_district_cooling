@@ -27,7 +27,7 @@ import tomllib
 import numpy as np
 import pandas as pd
 
-from open_energy_lab.district_cooling import (
+from dclib.district_cooling import (
     SurrogateInputs, fit_surrogate, forecast_error, replay, surrogate_dataset, surrogate_policy,
 )
 from bs2027_district_cooling.incentive import energy_cost

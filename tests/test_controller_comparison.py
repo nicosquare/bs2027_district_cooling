@@ -99,7 +99,7 @@ def test_event_rule_holds_the_cap_and_pays_for_its_charge() -> None:
 
 def test_event_surrogate_inputs_carry_announced_events() -> None:
     from mpc_events import fold, run
-    from open_energy_lab.district_cooling import EVENT_FEATURE_NAMES, surrogate_features
+    from dclib.district_cooling import EVENT_FEATURE_NAMES, surrogate_features
 
     assert fold((200,)) != fold((207,)) and fold((200,)) == fold((214,))
     _, trace, x = run(("tmy", (200,), 24, 0.0, 0.0, 0, "RB-E"), keep=True)
