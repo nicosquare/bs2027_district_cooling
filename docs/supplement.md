@@ -77,18 +77,18 @@ Mean saving against the no-tank plant (% of the no-tank bill) over the 17 TMY su
 
 ### Demand-response events
 
-Demand-response events: share of cases with no missed event hour (%) / mean extra cost per case (AED). Cut 1.5 MW below the no-tank plant over 18:00–22:00. RB-E and MPC with an exact forecast plan with no margin; MPC and SUR with forecast error use the margin chosen in advance.
+Demand-response events: share of cases with no missed event hour (%) / mean extra cost per case (1000 AED), by forecast error (%). RB-E and MPC 0 plan with no margin, the others with the margin chosen in advance.
 
-| Case | Warning | RB-E | MPC 0 % | MPC 10 % | SUR 10 % | MPC 20 % | SUR 20 % |
+| Case | Notice | RB-E | MPC 0 | MPC 10 | SUR 10 | MPC 20 | SUR 20 |
 |---|---|---|---|---|---|---|---|
-| Ordinary, 1 day | 24 h | 100 / 1 361 | 100 / 272 | 99 / 488 | 99 / 430 | 96 / 642 | 96 / 480 |
-|  | 6 h | 96 / 1 035 | 96 / 384 | 84 / 605 | 86 / 539 | 75 / 717 | 77 / 552 |
-| Ordinary, 3 days | 24 h | 100 / 2 252 | 100 / 687 | 98 / 1 206 | 97 / 1 114 | 93 / 1 448 | 95 / 1 268 |
-|  | 6 h | 96 / 1 995 | 88 / 1 020 | 74 / 1 563 | 73 / 1 457 | 61 / 1 681 | 56 / 1 454 |
-| Heat wave, 1 day | 24 h | 100 / 1 478 | 100 / 289 | 79 / 530 | 67 / 492 | 62 / 639 | 64 / 535 |
-|  | 6 h | 21 / 347 | 36 / 302 | 7 / 362 | 21 / 394 | 2 / 434 | 12 / 386 |
-| Heat wave, 3 days | 24 h | 100 / 2 469 | 100 / 833 | 58 / 1 492 | 42 / 1 311 | 31 / 1 644 | 58 / 1 490 |
-|  | 6 h | 8 / 985 | 8 / 869 | 0 / 921 | 6 / 1 010 | 0 / 994 | 3 / 998 |
+| Ordinary, 1 d | 24 h | 100/1.36 | 100/0.27 | 99/0.49 | 99/0.43 | 96/0.64 | 96/0.48 |
+|  | 6 h | 96/1.04 | 96/0.38 | 84/0.60 | 86/0.54 | 75/0.72 | 77/0.55 |
+| Ordinary, 3 d | 24 h | 100/2.25 | 100/0.69 | 98/1.21 | 97/1.11 | 93/1.45 | 95/1.27 |
+|  | 6 h | 96/1.99 | 88/1.02 | 74/1.56 | 73/1.46 | 61/1.68 | 56/1.45 |
+| Heat, 1 d | 24 h | 100/1.48 | 100/0.29 | 79/0.53 | 67/0.49 | 62/0.64 | 64/0.54 |
+|  | 6 h | 21/0.35 | 36/0.30 | 7/0.36 | 21/0.39 | 2/0.43 | 12/0.39 |
+| Heat, 3 d | 24 h | 100/2.47 | 100/0.83 | 58/1.49 | 42/1.31 | 31/1.64 | 58/1.49 |
+|  | 6 h | 8/0.98 | 8/0.87 | 0/0.92 | 6/1.01 | 0/0.99 | 3/1.00 |
 
 ### Sensitivity
 
