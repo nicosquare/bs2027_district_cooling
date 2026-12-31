@@ -12,7 +12,7 @@ from dclib.weather.tmy import (
     WeatherCacheUnavailableError,
     load_or_fetch_tmy_dataset,
 )
-from tests.integration.weather.fixture_utils import (
+from tests.dclib.weather.fixture_utils import (
     RECORDED_PVGIS_TMY_RESPONSE_FIXTURE_PATH,
     load_weather_fixture,
 )

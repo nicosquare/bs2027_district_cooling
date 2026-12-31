@@ -10,7 +10,7 @@ import pytest
 from dclib.weather.artifact import load_weather_artifact
 from dclib.weather.fit import WeatherFitConfig, fit_weather_model
 from dclib.weather.sampling import WeatherSamplingRequest, sample_weather_family
-from tests.integration.weather.fixture_utils import (
+from tests.dclib.weather.fixture_utils import (
     FITTED_WEATHER_ARTIFACT_FIXTURE_PATH,
     RECORDED_PVGIS_TMY_RESPONSE_FIXTURE_PATH,
     load_weather_fixture,
